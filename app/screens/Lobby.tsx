@@ -1,0 +1,430 @@
+import { useEffect, useState } from "react";
+import {
+  ESTATES_CASH,
+  ESTATES_CASH_RANGE,
+  ESTATES_ROUNDS,
+  ESTATES_SALARY,
+  ESTATES_SPEEDS,
+  ESTATES_TARGETS,
+  MIN_PLAYERS,
+  SOLO_GAMES,
+  TEAM_GAMES,
+  isTeamGame,
+  type ClientMsg,
+  type GameId,
+  type RoomSettings,
+  type RoomView,
+  type TeamId,
+} from "../../shared/types";
+import { Avatar, Segmented, nameOf } from "../components";
+import { GameMark } from "../gameMarks";
+import { useT, type StringKey } from "../i18n";
+
+export function Lobby({ state, send }: { state: RoomView; send: (m: ClientMsg) => void }) {
+  const { t } = useT();
+  const [copied, setCopied] = useState(false);
+  const isHost = state.you === state.hostId;
+  const online = state.players.filter((p) => p.connected).length;
+  const { settings } = state;
+  const min = MIN_PLAYERS[settings.game];
+  const canStart = online >= min;
+  const set = (s: Partial<RoomSettings>) => send({ type: "settings", settings: s });
+
+  const share = async () => {
+    const url = `${window.location.origin}/?room=${state.code}`;
+    const text = t("shareText", { code: state.code });
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: t("appName"), text, url });
+        return;
+      }
+    } catch {
+      return; // user closed the share sheet
+    }
+    try {
+      await navigator.clipboard.writeText(`${text}\n${url}`);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* clipboard blocked: the code is on screen anyway */
+    }
+  };
+
+  return (
+    <main className="screen lobby">
+      <section className="room-code" aria-label={t("room")}>
+        <p className="room-code-label">{t("room")}</p>
+        <p className="room-code-digits" dir="ltr">
+          {state.code.split("").map((d, i) => (
+            <span key={i}>{d}</span>
+          ))}
+        </p>
+        <button type="button" className="btn btn-quiet" onClick={share}>
+          {copied ? t("linkCopied") : t("shareLink")}
+        </button>
+      </section>
+
+      <section className="block">
+        <h2 className="block-title">{t("players", { n: online })}</h2>
+        <ul className="player-list">
+          {state.players.map((p) => (
+            <li key={p.id} className={p.connected ? "" : "is-offline"}>
+              <Avatar player={p} />
+              <span className="player-name">{p.name}</span>
+              <span className="player-tags">
+                {p.id === state.hostId && <span className="tag tag-host">{t("host")}</span>}
+                {p.id === state.you && <span className="tag">{t("you")}</span>}
+                {!p.connected && <span className="tag">{t("offline")}</span>}
+              </span>
+              {p.score > 0 && <span className="player-score">{p.score}</span>}
+              {isHost && p.id !== state.you && (
+                <button type="button" className="btn-link" onClick={() => send({ type: "kick", target: p.id })}>
+                  {t("remove")}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="block">
+        <h2 className="block-title">{t("game")}</h2>
+        {([
+          ["groupSolo", SOLO_GAMES],
+          ["groupTeams", TEAM_GAMES],
+        ] as const).map(([label, ids]) => (
+          <div key={label} className="game-group">
+            <h3 className="game-group-title">{t(label)}</h3>
+            <div className="game-picker" role="radiogroup" aria-label={t(label)}>
+              {ids.map((id) => (
+                <GameOption
+                  key={id}
+                  id={id}
+                  selected={settings.game === id}
+                  disabled={!isHost}
+                  onSelect={() => set({ game: id })}
+                />
+              ))}
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {isTeamGame(settings.game) && <TeamsPanel state={state} send={send} isHost={isHost} />}
+
+      <section className="block">
+        <h2 className="block-title">{t("settings")}</h2>
+        <GameSettings settings={settings} disabled={!isHost} set={set} />
+        {/* Sudan Estates shows each player the board in their own language. */}
+        {settings.game !== "estates" && <div className="setting">
+          <p className="setting-label">{t("contentLangLabel")}</p>
+          <Segmented
+            label={t("contentLangLabel")}
+            value={settings.lang}
+            disabled={!isHost}
+            onChange={(v) => set({ lang: v })}
+            options={[
+              { value: "ar", label: t("langAr") },
+              { value: "en", label: t("langEn") },
+            ]}
+          />
+        </div>}
+      </section>
+
+      <footer className="action-bar">
+        {isHost ? (
+          <>
+            {!canStart && <p className="action-note">{t("needPlayers", { min, n: online })}</p>}
+            <button
+              type="button"
+              className="btn btn-primary btn-big"
+              disabled={!canStart}
+              onClick={() => send({ type: "start" })}
+            >
+              {t("start")}
+            </button>
+          </>
+        ) : (
+          <p className="action-note">{t("waitingForHost", { name: nameOf(state.players, state.hostId) })}</p>
+        )}
+      </footer>
+    </main>
+  );
+}
+
+function GameOption({
+  id,
+  selected,
+  disabled,
+  onSelect,
+}: {
+  id: GameId;
+  selected: boolean;
+  disabled: boolean;
+  onSelect: () => void;
+}) {
+  const { t } = useT();
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      className={`game-pick game-${id}${selected ? " is-on" : ""}`}
+      disabled={disabled}
+      onClick={onSelect}
+    >
+      <GameMark id={id} />
+      <span className="game-pick-text">
+        <strong>{t(`game_${id}` as StringKey)}</strong>
+        <span className="game-pick-desc">{t(`desc_${id}` as StringKey)}</span>
+      </span>
+      <span className="game-pick-min">{t("minPlayers", { n: MIN_PLAYERS[id] })}</span>
+    </button>
+  );
+}
+
+/** Settings that only apply to the selected game. */
+function GameSettings({
+  settings,
+  disabled,
+  set,
+}: {
+  settings: RoomSettings;
+  disabled: boolean;
+  set: (s: Partial<RoomSettings>) => void;
+}) {
+  const { t } = useT();
+  switch (settings.game) {
+    case "imposter":
+      return (
+        <>
+          <div className="setting">
+            <p className="setting-label">{t("modeLabel")}</p>
+            <Segmented
+              label={t("modeLabel")}
+              value={settings.imposterMode}
+              disabled={disabled}
+              onChange={(v) => set({ imposterMode: v })}
+              options={[
+                { value: "undercover", label: t("modeUndercover") },
+                { value: "noword", label: t("modeNoword") },
+              ]}
+            />
+            <p className="setting-hint">
+              {settings.imposterMode === "undercover" ? t("modeUndercoverHint") : t("modeNowordHint")}
+            </p>
+          </div>
+          <div className="setting">
+            <p className="setting-label">{t("clueRoundsLabel")}</p>
+            <Segmented
+              label={t("clueRoundsLabel")}
+              value={settings.clueRounds}
+              disabled={disabled}
+              onChange={(v) => set({ clueRounds: v })}
+              options={[1, 2, 3].map((n) => ({ value: n, label: String(n) }))}
+            />
+          </div>
+        </>
+      );
+    case "categories":
+      return (
+        <div className="setting">
+          <p className="setting-label">{t("catSettingLabel")}</p>
+          <Segmented
+            label={t("catSettingLabel")}
+            value={settings.categoriesMode}
+            disabled={disabled}
+            onChange={(v) => set({ categoriesMode: v })}
+            options={[
+              { value: "classic", label: t("catClassic") },
+              { value: "mixed", label: t("catMixed") },
+            ]}
+          />
+          <p className="setting-hint">
+            {settings.categoriesMode === "classic" ? t("catClassicHint") : t("catMixedHint")}
+          </p>
+        </div>
+      );
+    case "bomb":
+      return (
+        <div className="setting">
+          <p className="setting-label">{t("bombLivesLabel")}</p>
+          <Segmented
+            label={t("bombLivesLabel")}
+            value={settings.bombLives}
+            disabled={disabled}
+            onChange={(v) => set({ bombLives: v })}
+            options={[1, 2, 3].map((n) => ({ value: n, label: String(n) }))}
+          />
+        </div>
+      );
+    case "estates":
+      return <EstatesSettings settings={settings} disabled={disabled} set={set} />;
+    default:
+      return null;
+  }
+}
+
+/** Sudan Estates has the most options: length, winning worth, money, speed, jackpot. */
+function EstatesSettings({
+  settings,
+  disabled,
+  set,
+}: {
+  settings: RoomSettings;
+  disabled: boolean;
+  set: (s: Partial<RoomSettings>) => void;
+}) {
+  const { t } = useT();
+  const money = (n: number) => t("money", { n });
+  const { min, max, step } = ESTATES_CASH_RANGE;
+  const custom = !(ESTATES_CASH as readonly number[]).includes(settings.estatesCash);
+  const [draft, setDraft] = useState(custom ? String(settings.estatesCash) : "");
+  useEffect(() => {
+    if (!(ESTATES_CASH as readonly number[]).includes(settings.estatesCash)) setDraft(String(settings.estatesCash));
+  }, [settings.estatesCash]);
+  const commit = () => {
+    const n = Math.round(Number(draft) / step) * step;
+    if (Number.isFinite(n) && n >= min && n <= max) {
+      set({ estatesCash: n });
+      setDraft(String(n));
+    }
+  };
+  return (
+    <>
+      <div className="setting">
+        <p className="setting-label">{t("estRoundsLabel")}</p>
+        <Segmented
+          label={t("estRoundsLabel")}
+          value={settings.estatesRounds}
+          disabled={disabled}
+          onChange={(v) => set({ estatesRounds: v })}
+          options={ESTATES_ROUNDS.map((n) => ({ value: n, label: n ? String(n) : t("estNoLimit") }))}
+        />
+        <p className="setting-hint">{t("estRoundsHint")}</p>
+      </div>
+      <div className="setting">
+        <p className="setting-label">{t("estTargetLabel")}</p>
+        <Segmented
+          label={t("estTargetLabel")}
+          value={settings.estatesTarget}
+          disabled={disabled}
+          onChange={(v) => set({ estatesTarget: v })}
+          options={ESTATES_TARGETS.map((n) => ({ value: n, label: n ? String(settings.estatesCash + n) : t("estTargetOff") }))}
+        />
+        <p className="setting-hint">{t("estTargetHint")}</p>
+      </div>
+      <div className="setting">
+        <p className="setting-label">{t("estCashLabel")}</p>
+        <Segmented
+          label={t("estCashLabel")}
+          value={custom ? -1 : settings.estatesCash}
+          disabled={disabled}
+          onChange={(v) => set({ estatesCash: v })}
+          options={ESTATES_CASH.map((n) => ({ value: n, label: String(n) }))}
+        />
+        <div className="setting-custom">
+          <label htmlFor="est-cash">{t("estCashCustom")}</label>
+          <input
+            id="est-cash"
+            type="number"
+            inputMode="numeric"
+            dir="ltr"
+            min={min}
+            max={max}
+            step={step}
+            value={draft}
+            placeholder={String(settings.estatesCash)}
+            disabled={disabled}
+            className={custom ? "is-on" : ""}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => e.key === "Enter" && commit()}
+          />
+        </div>
+        <p className="setting-hint">{t("estCashHint", { min: money(min), max: money(max) })}</p>
+      </div>
+      <div className="setting">
+        <p className="setting-label">{t("estSalaryLabel")}</p>
+        <Segmented
+          label={t("estSalaryLabel")}
+          value={settings.estatesSalary}
+          disabled={disabled}
+          onChange={(v) => set({ estatesSalary: v })}
+          options={ESTATES_SALARY.map((n) => ({ value: n, label: String(n) }))}
+        />
+      </div>
+      <div className="setting">
+        <p className="setting-label">{t("estSpeedLabel")}</p>
+        <Segmented
+          label={t("estSpeedLabel")}
+          value={settings.estatesSpeed}
+          disabled={disabled}
+          onChange={(v) => set({ estatesSpeed: v })}
+          options={ESTATES_SPEEDS.map((v) => ({ value: v, label: t(`estSpeed_${v}` as StringKey) }))}
+        />
+        <p className="setting-hint">{t("estSpeedHint")}</p>
+      </div>
+      <div className="setting">
+        <p className="setting-label">{t("estPotLabel")}</p>
+        <Segmented
+          label={t("estPotLabel")}
+          value={settings.estatesPot ? 1 : 0}
+          disabled={disabled}
+          onChange={(v) => set({ estatesPot: v === 1 })}
+          options={[
+            { value: 0, label: t("estOff") },
+            { value: 1, label: t("estOn") },
+          ]}
+        />
+        <p className="setting-hint">{t("estPotHint")}</p>
+      </div>
+    </>
+  );
+}
+
+/** The two teams. The host taps a player to move them, or shuffles everyone. */
+function TeamsPanel({ state, send, isHost }: { state: RoomView; send: (m: ClientMsg) => void; isHost: boolean }) {
+  const { t } = useT();
+  const hasScores = state.teamScores[0] !== 0 || state.teamScores[1] !== 0;
+  return (
+    <section className="block">
+      <h2 className="block-title">
+        {t("teams")}
+        {isHost && (
+          <button type="button" className="btn-link" onClick={() => send({ type: "teams", shuffle: true })}>
+            {t("shuffleTeams")}
+          </button>
+        )}
+      </h2>
+      <div className="teams-panel">
+        {([0, 1] as TeamId[]).map((team) => (
+          <div key={team} className={`team-col team-${team}`}>
+            <p className="team-col-head">
+              <span className="team-col-name">{t(team === 0 ? "team0" : "team1")}</span>
+              {hasScores && <span className="team-col-score">{state.teamScores[team]}</span>}
+            </p>
+            <ul>
+              {state.players
+                .filter((p) => state.teams[p.id] === team)
+                .map((p) => (
+                  <li key={p.id} className={p.connected ? "" : "is-offline"}>
+                    <button
+                      type="button"
+                      className="team-player"
+                      disabled={!isHost}
+                      onClick={() => send({ type: "teams", move: p.id })}
+                    >
+                      <Avatar player={p} size={26} />
+                      <span className="player-name">{p.name}</span>
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      {isHost && <p className="setting-hint">{t("teamsHint")}</p>}
+    </section>
+  );
+}

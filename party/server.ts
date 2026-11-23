@@ -1,0 +1,357 @@
+/**
+ * The room server. PartyKit creates one instance of this class per room code,
+ * on demand, and shuts it down when everyone has left. There is no server for
+ * you to keep running.
+ *
+ * The server is the single source of truth: it keeps the players, scores and
+ * game state, and sends each phone only what that player is allowed to see.
+ * The games themselves live in `party/games/`.
+ */
+import type * as Party from "partykit/server";
+import {
+  DEFAULT_SETTINGS,
+  ESTATES_ROUNDS,
+  ESTATES_SALARY,
+  ESTATES_SPEEDS,
+  ESTATES_TARGETS,
+  GAME_IDS,
+  LIMITS,
+  MIN_PLAYERS,
+  type CategoriesMode,
+  type ClientMsg,
+  type ErrorCode,
+  type ImposterMode,
+  type Lang,
+  type PublicPlayer,
+  type RoomSettings,
+  type RoomView,
+  type ServerMsg,
+  type TeamId,
+  type TeamPoints,
+  isTeamGame,
+} from "../shared/types";
+import { cleanText, type Game, type GameContext } from "./games/game";
+import { loadDictionary } from "./games/dictionary";
+import { validCash } from "./games/estates";
+import { newMemories, startGame, type Memories } from "./games/index";
+
+interface PlayerRecord {
+  id: string;
+  name: string;
+  score: number;
+  connected: boolean;
+}
+
+const LANGS: Lang[] = ["en", "ar"];
+const IMPOSTER_MODES: ImposterMode[] = ["undercover", "noword"];
+const CATEGORIES_MODES: CategoriesMode[] = ["classic", "mixed"];
+
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(n)));
+
+export default class SahraRoom implements Party.Server {
+  players = new Map<string, PlayerRecord>(); // Map keeps join order
+  hostId: string | null = null;
+  settings: RoomSettings = { ...DEFAULT_SETTINGS };
+  game: Game | null = null;
+  memories: Memories = newMemories();
+  teams: Record<string, TeamId> = {};
+  teamScores: TeamPoints = [0, 0];
+  kicked = new Set<string>();
+  timer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(readonly room: Party.Room) {}
+
+  private ctx: GameContext = {
+    isConnected: (id) => this.players.get(id)?.connected ?? false,
+    addPoints: (id, n) => {
+      const p = this.players.get(id);
+      if (p) p.score += n;
+    },
+    addTeamPoints: (team, n) => {
+      this.teamScores[team] += n;
+    },
+    nameOf: (id) => this.players.get(id)?.name ?? "?",
+    now: () => Date.now(),
+    send: (to, msg, except) => {
+      const data = JSON.stringify(msg);
+      for (const c of this.room.getConnections()) {
+        if ((to === null || c.id === to) && c.id !== except) c.send(data);
+      }
+    },
+  };
+
+  // ---------- Connections ----------
+
+  onConnect(_conn: Party.Connection) {
+    // Nothing yet: the browser sends a "join" message right after connecting.
+  }
+
+  onClose(conn: Party.Connection) {
+    const player = this.players.get(conn.id);
+    if (!player) return;
+    // The same player may still be connected from another tab.
+    const stillHere = [...this.room.getConnections()].some((c) => c.id === conn.id);
+    if (stillHere) return;
+
+    player.connected = false;
+    if (this.hostId === conn.id) this.hostId = this.firstConnectedId() ?? this.hostId;
+    this.game?.onPresenceChange();
+    this.update();
+  }
+
+  async onMessage(raw: string, sender: Party.Connection) {
+    let msg: ClientMsg;
+    try {
+      msg = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (!msg || typeof msg !== "object" || typeof msg.type !== "string") return;
+
+    if (msg.type === "join") return this.join(sender, msg);
+
+    const player = this.players.get(sender.id);
+    if (!player) return; // must join first
+    const isHost = sender.id === this.hostId;
+
+    switch (msg.type) {
+      case "settings":
+        if (!isHost) return this.sendError(sender, "not_host");
+        if (this.game && !this.game.finished) return; // settings change between rounds only
+        this.applySettings(msg.settings);
+        break;
+
+      case "start":
+      case "next": {
+        if (!isHost) return this.sendError(sender, "not_host");
+        if (this.game && !this.game.finished) return;
+        if (this.connectedIds().length < MIN_PLAYERS[this.settings.game]) {
+          return this.sendError(sender, "need_players");
+        }
+        if (isTeamGame(this.settings.game) && !this.teamsReady()) {
+          return this.sendError(sender, "need_teams");
+        }
+        if (this.settings.game === "bomb") {
+          // Word bomb needs its dictionary; the first round on this server loads it.
+          await loadDictionary(this.settings.lang, (path) => this.room.context.assets.fetch(path));
+          if (this.game && !this.game.finished) return; // started meanwhile by a double tap
+        }
+        const game = startGame(
+          this.settings.game,
+          { ctx: this.ctx, players: this.connectedIds(), teams: { ...this.teams }, settings: { ...this.settings } },
+          this.memories,
+        );
+        if (!game) return;
+        this.game = game;
+        break;
+      }
+
+      case "lobby":
+        if (!isHost) return this.sendError(sender, "not_host");
+        this.game = null;
+        break;
+
+      case "teams": {
+        if (!isHost) return this.sendError(sender, "not_host");
+        if (this.game && !this.game.finished) return; // teams change between rounds only
+        if (msg.shuffle) this.shuffleTeams();
+        else if (typeof msg.move === "string" && this.teams[msg.move] !== undefined) {
+          this.teams[msg.move] = this.teams[msg.move] === 0 ? 1 : 0;
+        } else return;
+        break;
+      }
+
+      case "kick": {
+        if (!isHost || msg.target === sender.id || !this.players.has(msg.target)) return;
+        this.players.delete(msg.target);
+        delete this.teams[msg.target];
+        this.kicked.add(msg.target);
+        for (const c of this.room.getConnections()) {
+          if (c.id === msg.target) {
+            this.sendError(c, "kicked");
+            c.close();
+          }
+        }
+        this.game?.onPresenceChange();
+        break;
+      }
+
+      case "game": {
+        if (!this.game || !msg.action || typeof msg.action !== "object") return;
+        if (msg.action.type === "finishnow" && !isHost) return this.sendError(sender, "not_host");
+        const result = this.game.handle(sender.id, msg.action);
+        if (result.error) this.sendError(sender, result.error);
+        if (!result.changed) return;
+        break;
+      }
+
+      default:
+        return;
+    }
+    this.update();
+  }
+
+  // ---------- Joining ----------
+
+  private join(conn: Party.Connection, msg: Extract<ClientMsg, { type: "join" }>) {
+    if (this.kicked.has(conn.id)) return this.sendError(conn, "kicked");
+
+    const name = cleanText(msg.name, LIMITS.nameLength);
+    const existing = this.players.get(conn.id);
+
+    // Coming back (refresh, lost signal, phone was locked): same seat, same score.
+    if (existing) {
+      existing.connected = true;
+      this.teams[conn.id] ??= this.smallerTeam();
+      if (name) existing.name = name;
+      if (!this.hostId || !this.ctx.isConnected(this.hostId)) this.hostId = conn.id;
+      this.game?.onPresenceChange();
+      return this.update();
+    }
+
+    const anyoneHere = this.connectedIds().length > 0;
+    if (msg.create) {
+      // Code collision with a live room: the browser will pick a new code.
+      if (anyoneHere) return this.sendError(conn, "room_taken");
+      this.reset();
+    } else if (this.players.size === 0) {
+      return this.sendError(conn, "room_not_found");
+    }
+    if (this.connectedIds().length >= LIMITS.maxPlayers) return this.sendError(conn, "room_full");
+
+    if (this.players.size === 0 && LANGS.includes(msg.lang)) this.settings.lang = msg.lang;
+    this.players.set(conn.id, {
+      id: conn.id,
+      name: name || `Player ${this.players.size + 1}`,
+      score: 0,
+      connected: true,
+    });
+    this.teams[conn.id] = this.smallerTeam();
+    if (!this.hostId || !this.ctx.isConnected(this.hostId)) this.hostId = conn.id;
+    this.update();
+  }
+
+  private reset() {
+    this.players.clear();
+    this.hostId = null;
+    this.game = null;
+    this.memories = newMemories();
+    this.teams = {};
+    this.teamScores = [0, 0];
+    this.kicked.clear();
+    this.settings = { ...DEFAULT_SETTINGS };
+  }
+
+  // ---------- Settings ----------
+
+  private applySettings(s: Partial<RoomSettings> | undefined) {
+    if (!s || typeof s !== "object") return;
+    if (s.lang && LANGS.includes(s.lang)) this.settings.lang = s.lang;
+    if (s.game && GAME_IDS.includes(s.game)) this.settings.game = s.game;
+    if (s.imposterMode && IMPOSTER_MODES.includes(s.imposterMode)) this.settings.imposterMode = s.imposterMode;
+    if (typeof s.clueRounds === "number") this.settings.clueRounds = clamp(s.clueRounds, 1, 3);
+    if (s.categoriesMode && CATEGORIES_MODES.includes(s.categoriesMode)) {
+      this.settings.categoriesMode = s.categoriesMode;
+    }
+    if (typeof s.bombLives === "number") this.settings.bombLives = clamp(s.bombLives, 1, 3);
+    const oneOf = (v: unknown, allowed: readonly number[]) => typeof v === "number" && allowed.includes(v);
+    if (oneOf(s.estatesRounds, ESTATES_ROUNDS)) this.settings.estatesRounds = s.estatesRounds!;
+    if (oneOf(s.estatesTarget, ESTATES_TARGETS)) this.settings.estatesTarget = s.estatesTarget!;
+    if (validCash(s.estatesCash)) this.settings.estatesCash = s.estatesCash;
+    if (oneOf(s.estatesSalary, ESTATES_SALARY)) this.settings.estatesSalary = s.estatesSalary!;
+    if (s.estatesSpeed && ESTATES_SPEEDS.includes(s.estatesSpeed)) this.settings.estatesSpeed = s.estatesSpeed;
+    if (typeof s.estatesPot === "boolean") this.settings.estatesPot = s.estatesPot;
+  }
+
+  // ---------- Teams ----------
+
+  /** The team with fewer players (blue on a tie). */
+  private smallerTeam(): TeamId {
+    const ids = Object.keys(this.teams);
+    const blue = ids.filter((id) => this.teams[id] === 0).length;
+    return blue <= ids.length - blue ? 0 : 1;
+  }
+
+  /** Split everyone into two random teams of (nearly) equal size. */
+  private shuffleTeams() {
+    const ids = [...this.players.keys()];
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    // Online players first, so both teams get a fair share of people actually here.
+    ids.sort((a, b) => Number(this.ctx.isConnected(b)) - Number(this.ctx.isConnected(a)));
+    this.teams = {};
+    ids.forEach((id, i) => (this.teams[id] = (i % 2) as TeamId));
+  }
+
+  /** Both teams have at least two players online. */
+  private teamsReady(): boolean {
+    const online = this.connectedIds();
+    return ([0, 1] as TeamId[]).every((t) => online.filter((id) => this.teams[id] === t).length >= 2);
+  }
+
+  // ---------- Timers ----------
+
+  /** One timer per room, always pointing at the current step's deadline. */
+  private syncTimer() {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    const deadline = this.game?.deadline;
+    if (!deadline) return;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      if (this.game?.onTimeout()) this.update();
+      else this.syncTimer();
+    }, Math.max(0, deadline - Date.now()) + 50);
+  }
+
+  // ---------- Sending state ----------
+
+  /** Re-arm the timer and send every player their own view of the room. */
+  private update() {
+    this.syncTimer();
+    for (const conn of this.room.getConnections()) {
+      if (!this.players.has(conn.id)) continue;
+      const msg: ServerMsg = { type: "state", state: this.viewFor(conn.id) };
+      conn.send(JSON.stringify(msg));
+    }
+  }
+
+  private viewFor(playerId: string): RoomView {
+    const players: PublicPlayer[] = [...this.players.values()].map((p) => ({
+      id: p.id,
+      name: p.name,
+      score: p.score,
+      connected: p.connected,
+    }));
+    return {
+      code: this.room.id,
+      you: playerId,
+      hostId: this.hostId,
+      players,
+      teams: this.teams,
+      teamScores: this.teamScores,
+      settings: this.settings,
+      serverNow: Date.now(),
+      game: this.game ? this.game.view(playerId) : null,
+    };
+  }
+
+  private sendError(conn: Party.Connection, code: ErrorCode) {
+    const msg: ServerMsg = { type: "error", code };
+    conn.send(JSON.stringify(msg));
+  }
+
+  // ---------- Helpers ----------
+
+  private connectedIds(): string[] {
+    return [...this.players.values()].filter((p) => p.connected).map((p) => p.id);
+  }
+
+  private firstConnectedId(): string | null {
+    return this.connectedIds()[0] ?? null;
+  }
+}
+
+SahraRoom satisfies Party.Worker;
