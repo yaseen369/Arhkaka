@@ -1,4 +1,6 @@
 node_modules/
 public/dist/
+.wrangler/
 .partykit/
+.dev.vars
 .DS_Store

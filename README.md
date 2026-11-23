@@ -46,14 +46,16 @@ Open **http://localhost:1999**. To play from several phones, connect them to the
 
 ## Put it online
 
-PartyKit hosts both the website and the game rooms. There's no server for you to keep running: each room starts when someone creates it and shuts down when everyone leaves.
+Cloudflare hosts both the website and the game rooms, on its free plan. It runs as one Worker plus a Durable Object per room (with [PartyServer](https://github.com/cloudflare/partykit/tree/main/packages/partyserver)). There's no server for you to keep running: each room starts when someone creates it and shuts down when everyone leaves.
 
 ```bash
-npx partykit login     # sign in with GitHub, once
-npm run deploy
+npx wrangler login     # sign in to Cloudflare (free account), once
+npm run deploy         # builds the app and uploads everything
 ```
 
-You'll get an address like `https://sahra-party-games.YOUR-USERNAME.partykit.dev`. Share it with friends. Change `"name"` in `partykit.json` to change the first part of that address.
+You'll get an address like `https://sahra.YOUR-SUBDOMAIN.workers.dev`. Share it with friends. Change `"name"` in `wrangler.jsonc` to change the first part of that address; you can also connect your own domain in the Cloudflare dashboard.
+
+(Sahra used to run on PartyKit's hosted platform, which shut down on 23 October 2026.)
 
 ---
 

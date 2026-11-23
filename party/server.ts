@@ -1,13 +1,16 @@
 /**
- * The room server. PartyKit creates one instance of this class per room code,
- * on demand, and shuts it down when everyone has left. There is no server for
- * you to keep running.
+ * The room server. Cloudflare creates one instance of this class (a Durable
+ * Object, via PartyServer) per room code, on demand, and shuts it down when
+ * everyone has left. There is no server for you to keep running.
+ *
+ * The default export is the Worker in front of it: /parties/main/<room>
+ * goes to the room, everything else is the website (public/).
  *
  * The server is the single source of truth: it keeps the players, scores and
  * game state, and sends each phone only what that player is allowed to see.
  * The games themselves live in `party/games/`.
  */
-import type * as Party from "partykit/server";
+import { Server, routePartykitRequest, type Connection, type WSMessage } from "partyserver";
 import {
   DEFAULT_SETTINGS,
   ESTATES_ROUNDS,
@@ -48,7 +51,13 @@ const CATEGORIES_MODES: CategoriesMode[] = ["classic", "mixed"];
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(n)));
 
-export default class SahraRoom implements Party.Server {
+/** Cloudflare bindings, set in wrangler.jsonc. */
+export interface Env {
+  Main: DurableObjectNamespace;
+  ASSETS: Fetcher;
+}
+
+export class Main extends Server<Env> {
   players = new Map<string, PlayerRecord>(); // Map keeps join order
   hostId: string | null = null;
   settings: RoomSettings = { ...DEFAULT_SETTINGS };
@@ -59,9 +68,8 @@ export default class SahraRoom implements Party.Server {
   kicked = new Set<string>();
   timer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(readonly room: Party.Room) {}
-
-  private ctx: GameContext = {
+  /** What games can ask of the room (named so it doesn't clash with Cloudflare's own `ctx`). */
+  private gameCtx: GameContext = {
     isConnected: (id) => this.players.get(id)?.connected ?? false,
     addPoints: (id, n) => {
       const p = this.players.get(id);
@@ -74,7 +82,7 @@ export default class SahraRoom implements Party.Server {
     now: () => Date.now(),
     send: (to, msg, except) => {
       const data = JSON.stringify(msg);
-      for (const c of this.room.getConnections()) {
+      for (const c of this.openSockets()) {
         if ((to === null || c.id === to) && c.id !== except) c.send(data);
       }
     },
@@ -82,15 +90,34 @@ export default class SahraRoom implements Party.Server {
 
   // ---------- Connections ----------
 
-  onConnect(_conn: Party.Connection) {
-    // Nothing yet: the browser sends a "join" message right after connecting.
+  /**
+   * Open sockets, tracked here rather than with PartyServer's getConnections():
+   * that list is keyed by connection id (= player id), so when a phone
+   * reconnects before its old socket has finished closing, the old socket's
+   * close event removes the NEW socket from it and the player stops getting
+   * updates. Each socket here is its own entry.
+   */
+  private sockets = new Set<Connection>();
+
+  private openSockets(): Connection[] {
+    return [...this.sockets].filter((c) => c.readyState === 1);
   }
 
-  onClose(conn: Party.Connection) {
+  onConnect(conn: Connection) {
+    // The browser sends a "join" message right after connecting.
+    this.sockets.add(conn);
+  }
+
+  onError(conn: Connection) {
+    this.onClose(conn);
+  }
+
+  onClose(conn: Connection) {
+    if (!this.sockets.delete(conn)) return; // already handled
     const player = this.players.get(conn.id);
     if (!player) return;
-    // The same player may still be connected from another tab.
-    const stillHere = [...this.room.getConnections()].some((c) => c.id === conn.id);
+    // The same player may still be connected: another tab, or the new socket of a reconnect.
+    const stillHere = this.openSockets().some((c) => c.id === conn.id);
     if (stillHere) return;
 
     player.connected = false;
@@ -99,7 +126,8 @@ export default class SahraRoom implements Party.Server {
     this.update();
   }
 
-  async onMessage(raw: string, sender: Party.Connection) {
+  async onMessage(sender: Connection, raw: WSMessage) {
+    if (typeof raw !== "string") return;
     let msg: ClientMsg;
     try {
       msg = JSON.parse(raw);
@@ -133,12 +161,12 @@ export default class SahraRoom implements Party.Server {
         }
         if (this.settings.game === "bomb") {
           // Word bomb needs its dictionary; the first round on this server loads it.
-          await loadDictionary(this.settings.lang, (path) => this.room.context.assets.fetch(path));
+          await loadDictionary(this.settings.lang, (path) => this.env.ASSETS.fetch(new Request(`https://assets.local${path}`)));
           if (this.game && !this.game.finished) return; // started meanwhile by a double tap
         }
         const game = startGame(
           this.settings.game,
-          { ctx: this.ctx, players: this.connectedIds(), teams: { ...this.teams }, settings: { ...this.settings } },
+          { ctx: this.gameCtx, players: this.connectedIds(), teams: { ...this.teams }, settings: { ...this.settings } },
           this.memories,
         );
         if (!game) return;
@@ -166,7 +194,7 @@ export default class SahraRoom implements Party.Server {
         this.players.delete(msg.target);
         delete this.teams[msg.target];
         this.kicked.add(msg.target);
-        for (const c of this.room.getConnections()) {
+        for (const c of this.openSockets()) {
           if (c.id === msg.target) {
             this.sendError(c, "kicked");
             c.close();
@@ -193,7 +221,7 @@ export default class SahraRoom implements Party.Server {
 
   // ---------- Joining ----------
 
-  private join(conn: Party.Connection, msg: Extract<ClientMsg, { type: "join" }>) {
+  private join(conn: Connection, msg: Extract<ClientMsg, { type: "join" }>) {
     if (this.kicked.has(conn.id)) return this.sendError(conn, "kicked");
 
     const name = cleanText(msg.name, LIMITS.nameLength);
@@ -204,7 +232,7 @@ export default class SahraRoom implements Party.Server {
       existing.connected = true;
       this.teams[conn.id] ??= this.smallerTeam();
       if (name) existing.name = name;
-      if (!this.hostId || !this.ctx.isConnected(this.hostId)) this.hostId = conn.id;
+      if (!this.hostId || !this.gameCtx.isConnected(this.hostId)) this.hostId = conn.id;
       this.game?.onPresenceChange();
       return this.update();
     }
@@ -227,7 +255,7 @@ export default class SahraRoom implements Party.Server {
       connected: true,
     });
     this.teams[conn.id] = this.smallerTeam();
-    if (!this.hostId || !this.ctx.isConnected(this.hostId)) this.hostId = conn.id;
+    if (!this.hostId || !this.gameCtx.isConnected(this.hostId)) this.hostId = conn.id;
     this.update();
   }
 
@@ -280,7 +308,7 @@ export default class SahraRoom implements Party.Server {
       [ids[i], ids[j]] = [ids[j], ids[i]];
     }
     // Online players first, so both teams get a fair share of people actually here.
-    ids.sort((a, b) => Number(this.ctx.isConnected(b)) - Number(this.ctx.isConnected(a)));
+    ids.sort((a, b) => Number(this.gameCtx.isConnected(b)) - Number(this.gameCtx.isConnected(a)));
     this.teams = {};
     ids.forEach((id, i) => (this.teams[id] = (i % 2) as TeamId));
   }
@@ -311,7 +339,7 @@ export default class SahraRoom implements Party.Server {
   /** Re-arm the timer and send every player their own view of the room. */
   private update() {
     this.syncTimer();
-    for (const conn of this.room.getConnections()) {
+    for (const conn of this.openSockets()) {
       if (!this.players.has(conn.id)) continue;
       const msg: ServerMsg = { type: "state", state: this.viewFor(conn.id) };
       conn.send(JSON.stringify(msg));
@@ -326,7 +354,7 @@ export default class SahraRoom implements Party.Server {
       connected: p.connected,
     }));
     return {
-      code: this.room.id,
+      code: this.name,
       you: playerId,
       hostId: this.hostId,
       players,
@@ -338,7 +366,7 @@ export default class SahraRoom implements Party.Server {
     };
   }
 
-  private sendError(conn: Party.Connection, code: ErrorCode) {
+  private sendError(conn: Connection, code: ErrorCode) {
     const msg: ServerMsg = { type: "error", code };
     conn.send(JSON.stringify(msg));
   }
@@ -354,4 +382,9 @@ export default class SahraRoom implements Party.Server {
   }
 }
 
-SahraRoom satisfies Party.Worker;
+/** The Worker: game rooms on /parties/main/<code>, the website for everything else. */
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    return (await routePartykitRequest(request, env)) ?? env.ASSETS.fetch(request);
+  },
+} satisfies ExportedHandler<Env>;

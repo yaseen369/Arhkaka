@@ -1,0 +1,17 @@
+// Cloudflare settings for Sahra: one Worker that serves the website (public/)
+// and runs a game room (a Durable Object of class `Main`) for every room code.
+// Deploy with `npm run deploy`. Free plan is enough.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sahra",
+  "main": "party/server.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "durable_objects": {
+    "bindings": [{ "name": "Main", "class_name": "Main" }]
+  },
+  // Add a new entry here whenever a Durable Object class is added, renamed or removed.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Main"] }],
+  "observability": { "enabled": true }
+}
