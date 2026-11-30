@@ -66,11 +66,11 @@ export interface RoomSettings {
   bombLives: number; // Word bomb: lives per player (1–3)
   // Sudan Estates
   estatesRounds: number; // the game ends after this many rounds (each player one turn per round); 0 = no limit
-  estatesTarget: number; // a player wins when their net worth reaches starting money + this; 0 = off
+  estatesTarget: number; // a player wins when their net worth reaches this; 0 = off (also off when it isn't above the starting money)
   estatesCash: number; // money each player starts with
   estatesSalary: number; // paid for passing Start
   estatesSpeed: EstatesSpeed; // how long each step waits before playing itself
-  estatesPot: boolean; // taxes and fines go into a jackpot on the tea break square
+  estatesBoard: number; // how many places are on the board: one of ESTATES_BOARDS
 }
 
 export type EstatesSpeed = "relaxed" | "normal" | "fast";
@@ -82,26 +82,24 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   clueRounds: 2,
   categoriesMode: "classic",
   bombLives: 2,
-  estatesRounds: 20,
-  estatesTarget: 0,
+  estatesRounds: 30,
+  estatesTarget: 5000,
   estatesCash: 1500,
   estatesSalary: 200,
   estatesSpeed: "normal",
-  estatesPot: false,
+  estatesBoard: 25,
 };
 
-/** Choices the host has for Sudan Estates. 0 means "no limit". */
-export const ESTATES_ROUNDS = [10, 20, 30, 0] as const;
-/**
- * Winning net worth, as an amount above the starting money (so it works with any starting money).
- * From 400 test games with 4 players: a leader gets 1000 ahead in about 15–22 rounds,
- * 2000 in about 20–30, and 3500 in about 27–45. Shown in the lobby as the full amount.
- */
-export const ESTATES_TARGETS = [1000, 2000, 3500, 0] as const;
+/** Choices the host has for Sudan Estates (as in Bankroll: 30, 50 or no limit, plus two shorter games). 0 means "no limit". */
+export const ESTATES_ROUNDS = [10, 20, 30, 50, 0] as const;
+/** Winning net worth (as in Bankroll). A goal that isn't above the starting money is off. */
+export const ESTATES_TARGETS = [3000, 5000, 7000, 0] as const;
 /** Quick picks for the starting money; the host can also type any amount in this range. */
 export const ESTATES_CASH = [1000, 1500, 2000, 3000, 5000] as const;
 export const ESTATES_CASH_RANGE = { min: 500, max: 20000, step: 50 } as const;
 export const ESTATES_SALARY = [100, 200, 300] as const;
+/** Board sizes (places on the board); 20 is Bankroll's own board. Same as BOARD_SIZES in content/estates.ts. */
+export const ESTATES_BOARDS = [20, 25, 30, 35] as const;
 export const ESTATES_SPEEDS: EstatesSpeed[] = ["relaxed", "normal", "fast"];
 /** Turn timers are multiplied by this. */
 export const ESTATES_SPEED_FACTOR: Record<EstatesSpeed, number> = { relaxed: 1.6, normal: 1, fast: 0.6 };
@@ -111,6 +109,8 @@ export interface PublicPlayer {
   name: string;
   score: number;
   connected: boolean;
+  avatar?: string; // Google profile picture, for signed-in players
+  userId?: string; // account id, for signed-in players (to add them as a friend)
 }
 
 /** Points each player gained in the round that just ended. */
@@ -325,6 +325,14 @@ export interface SpyCard {
   color: SpyColor | null; // known once revealed, or always to spymasters
 }
 
+/** A clue in the game log, and the cards the team opened for it. */
+export interface SpyLogEntry {
+  team: TeamId;
+  word: string;
+  count: number;
+  picks: { card: number; by: string; color: SpyColor }[];
+}
+
 export interface SpiesView {
   id: "spies";
   round: number;
@@ -338,7 +346,7 @@ export interface SpiesView {
   clue: { word: string; count: number } | null;
   guessesLeft: number;
   marks: Record<number, string[]>; // card index -> players on the guessing team who tapped it
-  log: { team: TeamId; word: string; count: number }[];
+  log: SpyLogEntry[]; // every clue, with the cards opened for it
   left: TeamPoints; // cards each team still has to find
   results: { winner: TeamId; reason: "found_all" | "assassin"; points: TeamPoints } | null;
 }
@@ -470,37 +478,35 @@ export interface EstatesCourt {
 }
 
 export interface EstatesPlayer {
-  cash: number;
-  pos: number; // square 0–39
-  jail: number; // 0 = free; 1–3 = in the police station, this is attempt number n
-  freeCards: number; // "get out of the police station" cards held
+  cash: number; // may be negative, down to DEBT_LIMIT
+  pos: number; // square on the board
+  jail: number; // turns left at the police station; 0 = free
   out: boolean; // bankrupt
 }
 
 /** Something that happened, so every phone can describe it in its own language. */
 export type EstatesEvent = { seq: number } & (
-  | { t: "roll"; p: string; dice: [number, number] }
+  | { t: "roll"; p: string; n: number }
   | { t: "start"; p: string; n: number } // passed or landed on Start
-  | { t: "pot"; p: string; n: number } // collected the tea break jackpot
   | { t: "buy"; p: string; sq: number; n: number }
   | { t: "rent"; p: string; to: string; sq: number; n: number }
-  | { t: "tax"; p: string; sq: number; n: number }
-  | { t: "card"; p: string; deck: "luck" | "hood"; card: number }
+  | { t: "card"; p: string; card: number }
   | { t: "jail"; p: string }
-  | { t: "leave"; p: string; how: "doubles" | "paid" | "card" }
-  | { t: "build"; p: string; sq: number }
-  | { t: "sell"; p: string; sq: number }
-  | { t: "mortgage"; p: string; sq: number }
-  | { t: "unmortgage"; p: string; sq: number }
+  | { t: "jailwait"; p: string; n: number } // stayed at the police station; n turns left
+  | { t: "leave"; p: string; how: "paid" | "served" }
+  | { t: "build"; p: string; sq: number; n: number }
+  | { t: "sellplace"; p: string; sq: number; n: number } // sold a place (and its buildings) to the bank
   | { t: "pay"; p: string; to: string | null; n: number } // card payments between players or to the bank
+  | { t: "debt"; p: string } // cash fell below the limit: must sell places
   | { t: "court"; p: string; to: string; give: number; get: number; n: number } // traded at The Court
   | { t: "courtskip"; p: string } // landed on The Court and didn't trade
-  | { t: "bankrupt"; p: string; to: string | null }
+  | { t: "bankrupt"; p: string }
 );
 
 export interface EstatesView {
   id: "estates";
   round: number;
+  board: number; // board size (places): the phones build the same board from it
   phase: EstatesPhase;
   playing: boolean;
   order: string[]; // turn order; also decides each player's token colour
@@ -510,17 +516,15 @@ export interface EstatesView {
   laps: number; // the game ends after this many; 0 = no limit
   target: number; // net worth that wins; 0 = off
   salary: number; // paid for passing Start
-  pot: number | null; // tea break jackpot; null when the host turned it off
   worth: Record<string, number>; // each player's net worth now
   players: Record<string, EstatesPlayer>;
   owners: (string | null)[]; // by square
-  houses: number[]; // by square: 0–4 houses, 5 = hotel
-  mortgaged: boolean[];
-  dice: [number, number] | null;
-  rollAgain: boolean; // rolled doubles: the same player rolls again
+  buildings: number[]; // by square: 0–3
+  die: number | null; // the last roll
+  rollAgain: boolean; // rolled a 6: the same player rolls again
   pending: number | null; // "buy": the square on offer
-  debt: { from: string; to: string | null; amount: number } | null; // "debt": who owes what
-  lastCard: { deck: "luck" | "hood"; card: number; p: string; seq: number } | null;
+  debtor: string | null; // "debt": who must sell places to get back above the limit
+  lastCard: { card: number; p: string; seq: number } | null;
   log: EstatesEvent[]; // latest last
   court: EstatesCourt | null; // while someone is at The Court
   results: {
@@ -557,7 +561,19 @@ export interface RoomView {
   settings: RoomSettings;
   serverNow: number;
   game: GameView | null; // null while in the lobby
+  /** Who is in the room's voice chat, and whether they muted themselves. */
+  voice: VoiceMember[];
 }
+
+export interface VoiceMember {
+  id: string;
+  muted: boolean;
+}
+
+/** WebRTC set-up passed between two phones in the voice chat (the server only relays it). */
+export type RtcSignal =
+  | { kind: "offer" | "answer"; sdp: string }
+  | { kind: "ice"; candidate: string; sdpMid: string | null; sdpMLineIndex: number | null };
 
 // ===================================================================
 // Messages
@@ -612,12 +628,9 @@ export type GameAction =
   | { type: "buy" }
   | { type: "nobuy" }
   | { type: "build"; square: number }
-  | { type: "sellhouse"; square: number }
-  | { type: "mortgage"; square: number }
-  | { type: "unmortgage"; square: number }
-  | { type: "jailpay" }
-  | { type: "jailcard" }
-  | { type: "paydebt" }
+  | { type: "sellplace"; square: number } // sell a place (and its buildings) back to the bank
+  | { type: "jailpay" } // pay to leave the police station, then roll
+  | { type: "jailwait" } // stay at the police station this turn
   | { type: "giveup" }
   | { type: "courtgive"; square: number } // at The Court: the place you put up for trade
   | { type: "courtoffer"; square: number } // another player's offer
@@ -628,12 +641,14 @@ export type GameAction =
 
 // Browser -> server
 export type ClientMsg =
-  | { type: "join"; name: string; lang: Lang; create: boolean }
+  | { type: "join"; name: string; lang: Lang; create: boolean; token?: string; avatar?: string }
   | { type: "settings"; settings: Partial<RoomSettings> }
   | { type: "start" }
   | { type: "next" }
   | { type: "lobby" }
   | { type: "kick"; target: string }
+  | { type: "voice"; on: boolean; muted?: boolean } // join or leave the voice chat, or mute yourself
+  | { type: "rtc"; to: string; signal: RtcSignal } // voice set-up for one other phone
   | { type: "teams"; shuffle?: boolean; move?: string }
   | { type: "game"; action: GameAction };
 
@@ -657,7 +672,9 @@ export type ServerMsg =
   | { type: "state"; state: RoomView }
   | { type: "error"; code: ErrorCode }
   /** Draw relay: new strokes, sent apart from the state so drawing stays fast. */
-  | { type: "strokes"; drawingId: number; from: number; strokes: Stroke[] };
+  | { type: "strokes"; drawingId: number; from: number; strokes: Stroke[] }
+  /** Voice chat: set-up from another phone. */
+  | { type: "rtc"; from: string; signal: RtcSignal };
 
 export const LIMITS = {
   maxPlayers: 12,
@@ -715,7 +732,7 @@ export const TIMERS = {
   // Sudan Estates
   estRoll: 30,
   estBuy: 30,
-  estEnd: 40, // time to build, mortgage or trade before the turn passes on
+  estEnd: 25, // time to build or sell before the turn passes on
   estDebt: 60,
   estCourt: 35, // each step at The Court
   estOffline: 2, // a player who left plays their turn automatically, quickly

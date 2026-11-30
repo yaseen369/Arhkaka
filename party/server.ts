@@ -13,6 +13,7 @@
 import { Server, routePartykitRequest, type Connection, type WSMessage } from "partyserver";
 import {
   DEFAULT_SETTINGS,
+  ESTATES_BOARDS,
   ESTATES_ROUNDS,
   ESTATES_SALARY,
   ESTATES_SPEEDS,
@@ -28,12 +29,15 @@ import {
   type PublicPlayer,
   type RoomSettings,
   type RoomView,
+  type RtcSignal,
   type ServerMsg,
   type TeamId,
   type TeamPoints,
   isTeamGame,
 } from "../shared/types";
 import { cleanText, type Game, type GameContext } from "./games/game";
+import { isGooglePicture } from "../shared/accounts";
+import { roundResults, saveResults, verifyToken, type ResultRow } from "./accounts";
 import { loadDictionary } from "./games/dictionary";
 import { validCash } from "./games/estates";
 import { newMemories, startGame, type Memories } from "./games/index";
@@ -43,6 +47,8 @@ interface PlayerRecord {
   name: string;
   score: number;
   connected: boolean;
+  avatar?: string;
+  userId?: string; // set once their sign-in is checked
 }
 
 const LANGS: Lang[] = ["en", "ar"];
@@ -55,6 +61,11 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
 export interface Env {
   Main: DurableObjectNamespace;
   ASSETS: Fetcher;
+  /** Supabase secret key (optional): `npx wrangler secret put SUPABASE_SECRET_KEY`. */
+  SUPABASE_SECRET_KEY?: string;
+  /** Cloudflare Realtime TURN key (optional), for voice chat across mobile networks. */
+  TURN_KEY_ID?: string;
+  TURN_KEY_API_TOKEN?: string;
 }
 
 export class Main extends Server<Env> {
@@ -66,6 +77,8 @@ export class Main extends Server<Env> {
   teams: Record<string, TeamId> = {};
   teamScores: TeamPoints = [0, 0];
   kicked = new Set<string>();
+  /** Voice chat: who is in it (by player id), and whether they're muted. */
+  voice = new Map<string, { muted: boolean }>();
   timer: ReturnType<typeof setTimeout> | null = null;
 
   /** What games can ask of the room (named so it doesn't clash with Cloudflare's own `ctx`). */
@@ -121,6 +134,7 @@ export class Main extends Server<Env> {
     if (stillHere) return;
 
     player.connected = false;
+    this.voice.delete(conn.id);
     if (this.hostId === conn.id) this.hostId = this.firstConnectedId() ?? this.hostId;
     this.game?.onPresenceChange();
     this.update();
@@ -143,6 +157,25 @@ export class Main extends Server<Env> {
     const isHost = sender.id === this.hostId;
 
     switch (msg.type) {
+      case "voice": {
+        if (msg.on !== true) this.voice.delete(sender.id);
+        else this.voice.set(sender.id, { muted: msg.muted === true });
+        this.update();
+        return;
+      }
+
+      case "rtc": {
+        // Only between two phones that are both in the voice chat; the server just passes it on.
+        const to = String(msg.to);
+        if (!this.voice.has(sender.id) || !this.voice.has(to) || to === sender.id) return;
+        const signal = validSignal(msg.signal);
+        if (!signal) return;
+        const out: ServerMsg = { type: "rtc", from: sender.id, signal };
+        const data = JSON.stringify(out);
+        for (const c of this.openSockets()) if (c.id === to) c.send(data);
+        return;
+      }
+
       case "settings":
         if (!isHost) return this.sendError(sender, "not_host");
         if (this.game && !this.game.finished) return; // settings change between rounds only
@@ -194,6 +227,7 @@ export class Main extends Server<Env> {
         this.players.delete(msg.target);
         delete this.teams[msg.target];
         this.kicked.add(msg.target);
+        this.voice.delete(msg.target);
         for (const c of this.openSockets()) {
           if (c.id === msg.target) {
             this.sendError(c, "kicked");
@@ -232,6 +266,7 @@ export class Main extends Server<Env> {
       existing.connected = true;
       this.teams[conn.id] ??= this.smallerTeam();
       if (name) existing.name = name;
+      this.signIn(existing, msg);
       if (!this.hostId || !this.gameCtx.isConnected(this.hostId)) this.hostId = conn.id;
       this.game?.onPresenceChange();
       return this.update();
@@ -248,12 +283,14 @@ export class Main extends Server<Env> {
     if (this.connectedIds().length >= LIMITS.maxPlayers) return this.sendError(conn, "room_full");
 
     if (this.players.size === 0 && LANGS.includes(msg.lang)) this.settings.lang = msg.lang;
-    this.players.set(conn.id, {
+    const record: PlayerRecord = {
       id: conn.id,
       name: name || `Player ${this.players.size + 1}`,
       score: 0,
       connected: true,
-    });
+    };
+    this.players.set(conn.id, record);
+    this.signIn(record, msg);
     this.teams[conn.id] = this.smallerTeam();
     if (!this.hostId || !this.gameCtx.isConnected(this.hostId)) this.hostId = conn.id;
     this.update();
@@ -288,7 +325,7 @@ export class Main extends Server<Env> {
     if (validCash(s.estatesCash)) this.settings.estatesCash = s.estatesCash;
     if (oneOf(s.estatesSalary, ESTATES_SALARY)) this.settings.estatesSalary = s.estatesSalary!;
     if (s.estatesSpeed && ESTATES_SPEEDS.includes(s.estatesSpeed)) this.settings.estatesSpeed = s.estatesSpeed;
-    if (typeof s.estatesPot === "boolean") this.settings.estatesPot = s.estatesPot;
+    if (oneOf(s.estatesBoard, ESTATES_BOARDS)) this.settings.estatesBoard = s.estatesBoard!;
   }
 
   // ---------- Teams ----------
@@ -337,7 +374,43 @@ export class Main extends Server<Env> {
   // ---------- Sending state ----------
 
   /** Re-arm the timer and send every player their own view of the room. */
+  // ---------- Accounts ----------
+
+  /** The finished round we already saved, so each round is saved once. */
+  private savedRound: Game | null = null;
+
+  /** A signed-in player sends their login with "join": check it, then link the seat to the account. */
+  private signIn(record: PlayerRecord, msg: Extract<ClientMsg, { type: "join" }>) {
+    if (isGooglePicture(msg.avatar)) record.avatar = msg.avatar;
+    if (typeof msg.token !== "string" || !msg.token) return;
+    void verifyToken(msg.token).then((userId) => {
+      if (!userId || this.players.get(record.id) !== record) return;
+      record.userId = userId;
+      this.update();
+    });
+  }
+
+  /** Save a finished round to the accounts of everyone signed in. */
+  private saveRound() {
+    const game = this.game;
+    if (!game?.finished || this.savedRound === game) return;
+    this.savedRound = game;
+    const secret = this.env.SUPABASE_SECRET_KEY;
+    if (!secret) return;
+    const anyone = [...this.players.keys()][0];
+    if (!anyone) return;
+    const playedAt = new Date().toISOString();
+    const rows: ResultRow[] = roundResults(game.view(anyone), this.teams).flatMap((r) => {
+      const userId = this.players.get(r.playerId)?.userId;
+      return userId
+        ? [{ user_id: userId, game: game.id, points: r.points, won: r.won, room: this.name, played_at: playedAt }]
+        : [];
+    });
+    if (rows.length) this.ctx.waitUntil(saveResults(rows, secret));
+  }
+
   private update() {
+    this.saveRound();
     this.syncTimer();
     for (const conn of this.openSockets()) {
       if (!this.players.has(conn.id)) continue;
@@ -352,6 +425,8 @@ export class Main extends Server<Env> {
       name: p.name,
       score: p.score,
       connected: p.connected,
+      ...(p.avatar ? { avatar: p.avatar } : {}),
+      ...(p.userId ? { userId: p.userId } : {}),
     }));
     return {
       code: this.name,
@@ -363,6 +438,7 @@ export class Main extends Server<Env> {
       settings: this.settings,
       serverNow: Date.now(),
       game: this.game ? this.game.view(playerId) : null,
+      voice: [...this.voice].map(([id, v]) => ({ id, muted: v.muted })),
     };
   }
 
@@ -383,8 +459,62 @@ export class Main extends Server<Env> {
 }
 
 /** The Worker: game rooms on /parties/main/<code>, the website for everything else. */
+/** A voice set-up message, checked before it's passed on (right shape, sensible size). */
+function validSignal(s: unknown): RtcSignal | null {
+  if (!s || typeof s !== "object") return null;
+  const x = s as Record<string, unknown>;
+  if ((x.kind === "offer" || x.kind === "answer") && typeof x.sdp === "string" && x.sdp.length < 20000) {
+    return { kind: x.kind, sdp: x.sdp };
+  }
+  if (x.kind === "ice" && typeof x.candidate === "string" && x.candidate.length < 1000) {
+    return {
+      kind: "ice",
+      candidate: x.candidate,
+      sdpMid: typeof x.sdpMid === "string" ? x.sdpMid.slice(0, 64) : null,
+      sdpMLineIndex: typeof x.sdpMLineIndex === "number" ? x.sdpMLineIndex : null,
+    };
+  }
+  return null;
+}
+
+/** Free STUN servers: enough when phones can reach each other directly. */
+const STUN_ONLY = { iceServers: [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }] };
+let turnCache: { at: number; body: string } | null = null;
+
+/**
+ * ICE servers for the voice chat. With a Cloudflare TURN key (TURN_KEY_ID and
+ * TURN_KEY_API_TOKEN secrets) phones that can't reach each other directly
+ * (most mobile networks) talk through Cloudflare's relay; otherwise STUN only.
+ */
+async function iceServers(env: Env): Promise<Response> {
+  const headers = { "content-type": "application/json", "cache-control": "no-store" };
+  if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return new Response(JSON.stringify(STUN_ONLY), { headers });
+  // Credentials last a day; hand out the same ones for an hour to keep API calls down.
+  if (turnCache && Date.now() - turnCache.at < 3600_000) return new Response(turnCache.body, { headers });
+  try {
+    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${env.TURN_KEY_API_TOKEN}`, "content-type": "application/json" },
+      body: JSON.stringify({ ttl: 86400 }),
+    });
+    if (!r.ok) throw new Error(`TURN ${r.status}`);
+    const data = (await r.json()) as { iceServers: { urls: string | string[]; username?: string; credential?: string }[] };
+    // Browsers block port 53: leave those addresses out.
+    const servers = data.iceServers.map((s) => ({
+      ...s,
+      urls: (Array.isArray(s.urls) ? s.urls : [s.urls]).filter((u) => !/:53(\?|$)/.test(u)),
+    }));
+    const body = JSON.stringify({ iceServers: servers });
+    turnCache = { at: Date.now(), body };
+    return new Response(body, { headers });
+  } catch {
+    return new Response(JSON.stringify(STUN_ONLY), { headers });
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    if (new URL(request.url).pathname === "/api/turn") return iceServers(env);
     return (await routePartykitRequest(request, env)) ?? env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<Env>;

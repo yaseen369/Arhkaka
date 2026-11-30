@@ -159,7 +159,10 @@ input {
   flex-direction: column;
 }
 
+/* Above the page, so the floating title (and anything else) never covers its buttons. */
 .topbar {
+  position: relative;
+  z-index: 5;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -2166,16 +2169,206 @@ input[aria-invalid="true"] {
   direction: ltr;
 }
 
-/* ---------- Spymasters ---------- */
+/* ---------- Spymasters (laid out like the Codenames board) ---------- */
 
-.spy-status {
+/* Blue panel | game log | orange panel. */
+.spy-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 6px;
+  align-items: stretch;
+}
+
+.spy-team {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--team) 22%, var(--dusk));
+  border: 2px solid color-mix(in srgb, var(--team) 45%, transparent);
+  transition:
+    box-shadow 200ms ease,
+    border-color 200ms ease;
+}
+
+.spy-team.team-0 {
+  --team: var(--team0);
+}
+
+.spy-team.team-1 {
+  --team: var(--team1);
+}
+
+.spy-team.is-active {
+  border-color: var(--team);
+  box-shadow: 0 0 0 2px var(--team), 0 0 18px color-mix(in srgb, var(--team) 55%, transparent);
+}
+
+.spy-team-count {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.spy-team-num {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 2.4rem;
+  line-height: 1;
+  color: var(--team);
+}
+
+.spy-team-left {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.spy-team-label {
+  margin: 2px 0 0;
+  color: var(--team);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.spy-team-people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.spy-team-people li {
+  display: flex;
   align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 0.78rem;
+}
+
+.spy-team-people li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  unicode-bidi: plaintext;
+}
+
+.spy-team-people li.is-me span {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* The game log: every clue, with the cards opened for it. */
+.spy-log {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: 210px;
+  padding: 8px;
+  border-radius: 14px;
+  background: #18142f;
+  border: 2px solid var(--rule);
+}
+
+.spy-log-title {
+  margin: 0 0 6px;
+  text-align: center;
+  color: var(--muted);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.spy-log-empty {
+  margin: auto 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.spy-log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.spy-log-clue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--team);
+  color: var(--night);
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+
+.spy-log-clue.team-0 {
+  --team: var(--team0);
+}
+
+.spy-log-clue.team-1 {
+  --team: var(--team1);
+}
+
+.spy-log-clue b {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 0.75rem;
+}
+
+.spy-log-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 3px;
+}
+
+.spy-log-pick {
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--night);
+  background: #e5dcc6;
+}
+
+.spy-log-pick.c-team0 {
+  background: var(--team0);
+}
+
+.spy-log-pick.c-team1 {
+  background: var(--team1);
+}
+
+.spy-log-pick.c-assassin {
+  background: #0f0b20;
+  color: var(--rose);
 }
 
 .spy-role {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   font-family: var(--display);
   font-weight: 700;
   text-align: center;
@@ -2189,28 +2382,40 @@ input[aria-invalid="true"] {
   color: var(--team1);
 }
 
-.spy-left,
-.feud-guesses {
-  display: flex;
-  gap: 8px;
-  justify-content: center;
-  flex-wrap: wrap;
+.spy-role-hint {
+  color: var(--muted);
+  font-family: var(--body);
+  font-weight: 400;
+  font-size: 0.78rem;
 }
 
-.spy-count {
-  padding: 2px 12px;
-  border-radius: 999px;
-  font-weight: 700;
-  font-size: var(--step--1);
-  color: var(--night);
+/* What happens now, in one big line. */
+.spy-now {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--dusk);
+  border-inline-start: 6px solid var(--team);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: var(--step-1);
+  line-height: 1.25;
+  text-align: center;
+  unicode-bidi: plaintext;
+  animation: pop-in 360ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
 }
 
-.spy-count.team-0 {
-  background: var(--team0);
+.spy-now.team-0 {
+  --team: var(--team0);
 }
 
-.spy-count.team-1 {
-  background: var(--team1);
+.spy-now.team-1 {
+  --team: var(--team1);
+}
+
+.spy-now.is-me {
+  background: color-mix(in srgb, var(--team) 25%, var(--dusk));
+  box-shadow: 0 0 0 2px var(--team);
 }
 
 .spy-clue {
@@ -2218,6 +2423,7 @@ input[aria-invalid="true"] {
   align-items: center;
   justify-content: center;
   gap: 10px;
+  margin: 0;
 }
 
 .spy-clue-word {
@@ -2240,33 +2446,34 @@ input[aria-invalid="true"] {
   font-size: var(--step-1);
 }
 
-/* The grid is the hero: 25 cards, coloured as they're opened. */
+/* The cards: beige cards with a white name label, like the real game. */
 .spy-grid {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 8px;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 5px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #c9874a, #a8652c);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.12);
 }
 
 .spy-card {
   position: relative;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  justify-content: flex-end;
   width: 100%;
-  min-height: 58px;
-  padding: 4px 2px;
-  border: 2px solid transparent;
-  border-radius: 10px;
-  background: var(--paper);
-  color: var(--paper-ink);
-  font-weight: 700;
-  font-size: 0.75rem;
-  line-height: 1.1;
-  text-align: center;
+  aspect-ratio: 1 / 0.82;
+  padding: 0 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #f1dfc0 0 42%, #e8d2ab 42%);
+  color: #2b2140;
+  font: inherit;
   cursor: pointer;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
 }
 
 .spy-card:disabled {
@@ -2274,19 +2481,33 @@ input[aria-invalid="true"] {
 }
 
 .spy-word {
+  display: block;
+  padding: 4px 2px;
+  border-radius: 4px;
+  background: #fff;
+  font-weight: 700;
+  font-size: clamp(0.62rem, 3vw, 0.82rem);
+  line-height: 1.1;
+  text-align: center;
   overflow-wrap: anywhere;
   hyphens: auto;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.08);
+}
+
+.spy-card:not(:disabled):active {
+  transform: scale(0.96);
 }
 
 .spy-card.is-marked {
-  border-color: var(--lantern);
-  box-shadow: 0 0 0 2px var(--lantern);
+  box-shadow:
+    0 0 0 3px var(--lantern),
+    0 3px 0 rgba(0, 0, 0, 0.25);
 }
 
 .spy-marks {
   position: absolute;
-  top: -8px;
-  inset-inline-end: -4px;
+  top: 4px;
+  inset-inline-start: 4px;
   display: flex;
 }
 
@@ -2294,51 +2515,132 @@ input[aria-invalid="true"] {
   margin-inline-start: -6px;
 }
 
-/* Spymasters see the key as tinted cards. */
+/* Spymasters see the key: each card's top is the team's colour. */
 .spy-card.c-team0 {
-  background: #d7ecff;
-  border-color: var(--team0-deep);
+  background: linear-gradient(180deg, var(--team0) 0 42%, #cfe6ff 42%);
 }
 
 .spy-card.c-team1 {
-  background: #ffe2cc;
-  border-color: var(--team1-deep);
+  background: linear-gradient(180deg, var(--team1) 0 42%, #ffdcc2 42%);
 }
 
 .spy-card.c-neutral {
-  background: #ece5d6;
+  background: linear-gradient(180deg, #d9c9a8 0 42%, #efe3cb 42%);
 }
 
 .spy-card.c-assassin {
-  background: #3a3150;
-  color: var(--ink);
-  border-color: var(--rose);
+  background: linear-gradient(180deg, #1a1530 0 42%, #4a4060 42%);
 }
 
-/* Opened cards are solid. */
+/* Opened cards are solid colour, with the word still readable. */
+.spy-card.is-revealed {
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.15);
+}
+
 .spy-card.is-revealed.c-team0 {
   background: var(--team0);
-  border-color: var(--team0);
 }
 
 .spy-card.is-revealed.c-team1 {
   background: var(--team1);
-  border-color: var(--team1);
 }
 
 .spy-card.is-revealed.c-neutral {
-  background: #8f86b0;
-  color: var(--night);
-  border-color: #8f86b0;
+  background: #d8c7a1;
 }
 
 .spy-card.is-revealed.c-assassin {
   background: #0f0b20;
-  color: var(--rose);
 }
 
 .spy-card.is-revealed .spy-word {
-  opacity: 0.75;
+  background: rgba(255, 255, 255, 0.55);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  opacity: 0.85;
+}
+
+.spy-card.is-revealed.c-assassin .spy-word {
+  background: var(--rose);
+  color: #fff;
+  text-decoration: none;
+}
+
+/* The clue bar: YOUR CLUE, − n +, send. */
+.spy-clue-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.spy-clue-bar input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #2b2140;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 18px;
+  text-transform: uppercase;
+}
+
+.spy-clue-bar input::placeholder {
+  color: #9a93b3;
+}
+
+.spy-stepper {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 52px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #fff;
+  color: #2b2140;
+}
+
+.spy-stepper button {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: #ece6fb;
+  color: #2b2140;
+  font-size: 20px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.spy-stepper span {
+  min-width: 22px;
+  text-align: center;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.spy-send {
+  width: 56px;
+  min-width: 56px;
+  height: 52px;
+  padding: 0;
+  border-radius: 999px;
+  font-size: 22px;
+}
+
+[dir="rtl"] .spy-send {
+  transform: scaleX(-1);
+}
+
+@media (max-width: 360px) {
+  .spy-team-num {
+    font-size: 1.9rem;
+  }
 }
 
 /* ---------- Forbidden words, Act it out ---------- */
@@ -2719,687 +3021,6 @@ input[aria-invalid="true"] {
   min-height: 64px;
   font-size: var(--step-0);
   line-height: 1.25;
-}
-
-/* ---------- Sudan Estates ---------- */
-
-.mark-estates {
-  background: var(--mint);
-}
-
-.estates .token {
-  display: inline-block;
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1.5px var(--night);
-}
-
-/* The board: 11 × 11 grid, 40 squares around the edge, the centre for dice and news. */
-.est-board {
-  position: relative;
-  container-type: inline-size;
-  --glyph: 0.66; /* average letter width, in em */
-  display: grid;
-  grid-template-columns: repeat(11, minmax(0, 1fr));
-  grid-template-rows: repeat(11, minmax(0, 1fr));
-  gap: 2px;
-  width: 100%;
-  aspect-ratio: 1;
-  padding: 4px;
-  border-radius: 14px;
-  background: #171332;
-  box-shadow: inset 0 0 0 1px var(--rule);
-}
-
-.estates .action-bar {
-  padding-top: 12px;
-  background: var(--night);
-  box-shadow: 0 -14px 14px var(--night);
-}
-
-.sq {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  min-height: 0;
-  padding: 0;
-  border: 2px solid transparent;
-  border-radius: 4px;
-  background: var(--dusk);
-  color: var(--ink);
-  font-size: 8px;
-  line-height: 1.05;
-  overflow: hidden;
-  cursor: pointer;
-}
-
-:lang(ar) .sq {
-  font-size: 9px;
-}
-
-.sq-band {
-  position: absolute;
-  inset-inline: 0;
-  top: 0;
-  height: 5px;
-  background: var(--g);
-}
-
-/* Every place is tinted with its colour, so the groups read at a glance. */
-.sq-prop {
-  background: color-mix(in srgb, var(--g) 22%, var(--dusk));
-}
-
-/* A complete colour set (one owner has all of it) fills the whole square. */
-.sq-prop.is-set {
-  background: var(--g);
-  color: #1a1530;
-  font-weight: 700;
-}
-
-.sq-prop.is-set .sq-band {
-  background: rgba(26, 21, 48, 0.25);
-}
-
-.sq-prop.is-set.is-mortgaged .sq-name {
-  opacity: 0.5;
-}
-
-.est-set-note {
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--g) 20%, transparent);
-  border-inline-start: 4px solid var(--g);
-  font-size: var(--step--1);
-}
-
-.est-chip.is-set {
-  background: color-mix(in srgb, var(--g) 30%, var(--dusk));
-}
-
-:lang(ar) .est-board {
-  --glyph: 0.48;
-}
-
-/* Each label shrinks just enough for its longest word to fit the square. */
-/* Squares with a price: name on top, price underneath. */
-.sq:has(.sq-price) {
-  flex-direction: column;
-  justify-content: center;
-  gap: 1px;
-}
-
-.sq:has(.sq-price) .sq-name {
-  -webkit-line-clamp: 2;
-  padding-bottom: 0;
-}
-
-.sq-price {
-  font-size: 7px;
-  font-weight: 700;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  color: var(--lantern);
-}
-
-.sq-prop.is-set .sq-price {
-  color: #1a1530;
-}
-
-.sq-tax .sq-price {
-  color: var(--ember);
-}
-
-/* Which way the tokens go: from Start towards square 1 (the board is never mirrored). */
-.sq-arrow {
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.sq-start {
-  flex-direction: column;
-  gap: 1px;
-}
-
-.sq-name {
-  font-size: min(1em, calc((100cqi - 70px) / 11 / var(--chars, 5) / var(--glyph)));
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-  padding: 4px 1px 2px;
-  text-align: center;
-  hyphens: manual;
-  unicode-bidi: plaintext;
-}
-
-
-.sq.is-shown {
-  outline: 2px solid var(--ink);
-  outline-offset: -1px;
-  z-index: 1;
-}
-
-.sq.is-mortgaged .sq-name,
-.sq.is-mortgaged .sq-band {
-  opacity: 0.35;
-}
-
-.sq-start {
-  background: #4d4120;
-  color: var(--lantern);
-  font-weight: 700;
-}
-
-.sq-jail {
-  background: #213a59;
-}
-
-.sq-rest {
-  background: #1f4a40;
-}
-
-.sq-gotojail {
-  background: #5a2338;
-}
-
-.sq-luck {
-  background: #463a1e;
-  color: var(--lantern);
-}
-
-.sq-hood {
-  background: #24433a;
-  color: var(--mint);
-}
-
-.sq-tax {
-  background: #4a2e22;
-  color: var(--ember);
-}
-
-.sq-station,
-.sq-utility {
-  background: var(--dusk-2);
-}
-
-.sq.is-corner {
-  font-size: 8.5px;
-  font-weight: 700;
-}
-
-/* Houses sit on the colour band, out of the way of the name and the tokens. */
-.sq-houses {
-  position: absolute;
-  top: 0;
-  inset-inline-start: 0;
-  min-width: 11px;
-  height: 9px;
-  padding-inline: 2px;
-  border-end-end-radius: 4px;
-  background: var(--mint);
-  color: var(--night);
-  font-size: 7.5px;
-  font-weight: 800;
-  line-height: 9px;
-  z-index: 1;
-}
-
-.sq-prop .sq-name {
-  padding-top: 9px;
-}
-
-.sq-houses.is-hotel {
-  min-width: 12px;
-  background: var(--rose);
-}
-
-.sq-tokens {
-  position: absolute;
-  bottom: 1px;
-  inset-inline-end: 1px;
-  display: flex;
-  flex-wrap: wrap-reverse;
-  justify-content: flex-end;
-  gap: 1px;
-  max-width: 80%;
-}
-
-.sq-tokens .token {
-  width: 8px;
-  height: 8px;
-  box-shadow: 0 0 0 1px var(--night);
-}
-
-.sq-tokens .token.is-turn {
-  width: 11px;
-  height: 11px;
-  box-shadow: 0 0 0 1.5px var(--night), 0 0 0 3px var(--ink);
-}
-
-.est-center {
-  grid-row: 2 / 11;
-  grid-column: 2 / 11;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: radial-gradient(90% 80% at 50% 35%, #2e2862 0%, #1d1840 100%);
-  text-align: center;
-}
-
-.dice {
-  display: flex;
-  gap: 10px;
-}
-
-.die {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr);
-  gap: 2px;
-  width: 42px;
-  height: 42px;
-  padding: 6px;
-  border-radius: 10px;
-  background: var(--paper);
-  box-shadow: 0 3px 0 #cdbd96;
-}
-
-.die .pip {
-  border-radius: 50%;
-  background: var(--paper-ink);
-}
-
-.est-turn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--display);
-  font-weight: 700;
-  font-size: var(--step-0);
-}
-
-.est-turn-name {
-  unicode-bidi: plaintext;
-}
-
-.est-card {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-width: 100%;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--paper);
-  color: var(--paper-ink);
-  font-size: 0.8125rem;
-  line-height: 1.35;
-}
-
-.est-card-title {
-  font-family: var(--display);
-  font-weight: 800;
-  font-size: 0.75rem;
-  color: var(--lantern-deep);
-}
-
-.est-card.deck-hood .est-card-title {
-  color: #1f9c74;
-}
-
-.est-recent {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  line-height: 1.35;
-}
-
-/* The square you tapped (or where the action is). */
-.est-info {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px;
-  border-radius: 14px;
-  border-top: 6px solid var(--dusk-2);
-  background: var(--dusk);
-}
-
-.est-info-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 10px;
-}
-
-.est-info-name {
-  font-family: var(--display);
-  font-weight: 800;
-  font-size: var(--step-2);
-  line-height: 1.15;
-}
-
-.est-info-price,
-.est-cash {
-  font-family: var(--display);
-  font-weight: 700;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.est-info-price {
-  color: var(--lantern);
-}
-
-.est-info-owner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--step--1);
-}
-
-.est-info-text {
-  color: var(--muted);
-  font-size: var(--step--1);
-}
-
-.est-rents {
-  display: grid;
-  gap: 0;
-  margin: 0;
-  font-size: var(--step--1);
-}
-
-.est-rents div {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding-block: 3px;
-  border-bottom: 1px solid var(--dusk-2);
-}
-
-.est-rents dt {
-  color: var(--muted);
-}
-
-.est-rents dd {
-  margin: 0;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.est-rents .is-active :is(dt, dd) {
-  color: var(--lantern);
-  font-weight: 700;
-}
-
-.est-info-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.est-info-actions .btn,
-.est-offer .btn,
-.est-trade .btn {
-  min-height: 44px;
-  padding: 8px 14px;
-  font-size: var(--step-0);
-}
-
-.est-offer .btn-row .btn,
-.est-trade .btn-row .btn {
-  flex: 1;
-}
-
-.est-players {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.est-players li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-block: 8px;
-  border-bottom: 1px solid var(--dusk-2);
-}
-
-.est-players li.is-turn .player-name {
-  color: var(--lantern);
-  font-weight: 700;
-}
-
-.est-players li.is-out {
-  opacity: 0.5;
-}
-
-.est-player-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.est-player-sub {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 0.75rem;
-}
-
-.est-chips {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.est-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 38px;
-  padding: 6px 10px;
-  border: 0;
-  border-inline-start: 6px solid var(--muted);
-  border-radius: 8px;
-  background: var(--dusk);
-  color: var(--ink);
-  font-size: var(--step--1);
-  cursor: pointer;
-}
-
-.est-trade .est-chip {
-  background: var(--dusk-2);
-}
-
-.est-chip.is-on {
-  background: var(--lantern);
-  color: var(--lantern-ink);
-}
-
-.est-chip.is-mortgaged {
-  opacity: 0.55;
-}
-
-.est-chip-houses {
-  padding: 0 5px;
-  border-radius: 4px;
-  background: var(--mint);
-  color: var(--night);
-  font-size: 0.7rem;
-  font-weight: 700;
-}
-
-.est-log {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  color: var(--muted);
-  font-size: var(--step--1);
-}
-
-.est-log li {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.est-log .token {
-  width: 8px;
-  height: 8px;
-  transform: translateY(-1px);
-}
-
-.est-offer,
-.est-trade {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px;
-  border-radius: 14px;
-  background: var(--dusk);
-}
-
-.est-offer {
-  border-inline-start: 4px solid var(--muted);
-}
-
-.est-offer.is-incoming {
-  border-inline-start-color: var(--lantern);
-}
-
-.est-offer-title {
-  font-weight: 600;
-}
-
-.est-offer-terms {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  font-size: var(--step--1);
-}
-
-.est-offer-terms div {
-  display: flex;
-  gap: 10px;
-}
-
-.est-offer-terms dt {
-  min-width: 4.5em;
-  color: var(--muted);
-}
-
-.est-offer-terms dd {
-  margin: 0;
-}
-
-.est-trade-side {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.est-trade-label {
-  font-weight: 700;
-}
-
-.est-trade-cash {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--muted);
-  font-size: var(--step--1);
-}
-
-.est-trade-cash input {
-  width: 130px;
-  min-height: 44px;
-  padding: 8px 12px;
-  background: var(--night);
-  border-color: var(--rule);
-}
-
-.setting-custom {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--muted);
-  font-size: var(--step--1);
-}
-
-.setting-custom input {
-  width: 140px;
-  min-height: 44px;
-  padding: 8px 12px;
-}
-
-.setting-custom input.is-on {
-  border-color: var(--lantern);
-}
-
-.est-goals {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 12px;
-  color: var(--lantern);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.est-money {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  line-height: 1.2;
-}
-
-.est-worth {
-  color: var(--muted);
-  font-size: 0.7rem;
-  white-space: nowrap;
-}
-
-.est-finish {
-  align-self: flex-start;
-}
-
-.sq-pot {
-  position: absolute;
-  top: 1px;
-  inset-inline: 1px;
-  border-radius: 3px;
-  background: var(--lantern);
-  color: var(--lantern-ink);
-  font-size: 7px;
-  font-weight: 800;
-  line-height: 9px;
-  text-align: center;
 }
 
 /* ---------- Contact the developer ---------- */
@@ -3809,7 +3430,7 @@ body::before {
 .segmented button.is-on,
 .game-pick.is-on,
 .vote-option.is-chosen,
-.est-chip.is-on {
+.place-chip.is-on {
   animation: sel-bounce 360ms ease both;
 }
 
@@ -3978,9 +3599,714 @@ body::before {
   }
 }
 
-/* ---------- Sudan Estates: motion ---------- */
+/* ---------- Accounts ---------- */
 
-/* Dice tumble while rolling, then land with a bump. Doubles glow. */
+.avatar-img {
+  object-fit: cover;
+  background: var(--dusk-2);
+}
+
+.account-button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.account-sheet {
+  gap: 14px;
+}
+
+.account-signin {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.btn-google {
+  background: #fff;
+  color: #1f1f1f;
+  box-shadow: 0 4px 0 #cfcfd8;
+  font-family: var(--body);
+  font-weight: 600;
+  font-size: var(--step-0);
+}
+
+.account-profile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  animation: rise-in 300ms ease both;
+}
+
+.account-profile-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.account-name {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: var(--step-1);
+}
+
+.friend-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  padding: 6px 12px;
+  border: 1px dashed var(--rule);
+  border-radius: 10px;
+  background: var(--night);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.friend-code-label,
+.friend-code-copy {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.friend-code-value {
+  font-family: var(--display);
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: var(--lantern);
+}
+
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 6px;
+  border-radius: 12px;
+  background: var(--night);
+  animation: pop-in 420ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+.stat-tile + .stat-tile {
+  animation-delay: 80ms;
+}
+
+.stat-num {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: var(--step-3);
+  color: var(--lantern);
+  line-height: 1.1;
+}
+
+.stat-label {
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+.stat-cell {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.stat-cell.is-wins {
+  color: var(--mint);
+}
+
+.board-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.board-game {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 2px solid var(--rule);
+  border-radius: 12px;
+  background: var(--night);
+  color: var(--ink);
+  font: inherit;
+}
+
+.leaderboard .board-rank {
+  min-width: 1.6em;
+  font-family: var(--display);
+  font-weight: 800;
+  color: var(--muted);
+  text-align: center;
+}
+
+.leaderboard li.is-top-1 .board-rank {
+  color: #ffd84a;
+}
+
+.leaderboard li.is-top-2 .board-rank {
+  color: #d8dde8;
+}
+
+.leaderboard li.is-top-3 .board-rank {
+  color: #e0a070;
+}
+
+.leaderboard li.is-me {
+  background: rgba(255, 201, 74, 0.1);
+  border-radius: 10px;
+}
+
+.btn-small {
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: var(--step--1);
+}
+
+.account-signout {
+  align-self: center;
+}
+
+/* A friend's invite drops in at the top of the screen. */
+.invite-banner {
+  position: fixed;
+  top: calc(62px + env(safe-area-inset-top)); /* just below the top bar, never over its buttons */
+  inset-inline: 12px;
+  z-index: 30;
+  max-width: 436px;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  box-shadow: 0 12px 36px rgba(10, 6, 30, 0.55);
+  animation: invite-drop 420ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+.invite-banner .btn-link {
+  color: var(--paper-ink);
+  text-decoration: none;
+  font-size: var(--step-0);
+}
+
+.invite-text {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  font-size: var(--step--1);
+  unicode-bidi: plaintext;
+}
+
+@keyframes invite-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-120%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* =====================================================================
+   Sudan Estates — laid out like Plato's Bankroll: a light board with the
+   prices on the squares, players around it, and the action in the middle.
+   ===================================================================== */
+
+.mark-estates {
+  background: var(--mint);
+}
+
+.estates .token {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--night);
+}
+
+.estates .action-bar {
+  padding-top: 12px;
+  background: var(--night);
+  box-shadow: 0 -14px 14px var(--night);
+}
+
+.est-goal {
+  margin: 0;
+  text-align: center;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: var(--step-1);
+  color: var(--ink);
+}
+
+.est-goal strong {
+  color: #6be38f;
+}
+
+/* Players: above and below the board, with cash (white) and net worth (green). */
+.est-seats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.est-seats:empty {
+  display: none;
+}
+
+.est-seat {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 14px;
+  background: var(--dusk);
+  border: 2px solid transparent;
+  transition:
+    border-color 200ms ease,
+    background-color 200ms ease;
+}
+
+.est-seat.is-turn {
+  border-color: var(--token);
+  background: color-mix(in srgb, var(--token) 16%, var(--dusk));
+  animation: glow 1.8s ease-in-out infinite;
+}
+
+.est-seat.is-out {
+  opacity: 0.5;
+}
+
+.est-seat-pic {
+  position: relative;
+  flex: none;
+}
+
+.est-seat-pic .avatar {
+  box-shadow: 0 0 0 3px var(--token);
+}
+
+.est-seat-token {
+  position: absolute;
+  inset-inline-end: -4px;
+  bottom: -3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--token);
+  box-shadow: 0 0 0 2px var(--night);
+}
+
+.est-seat-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.est-seat-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  font-size: var(--step--1);
+  unicode-bidi: plaintext;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.est-seat-money {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.est-seat-cash {
+  color: var(--ink);
+}
+
+.est-seat-cash.is-neg {
+  color: #ff5a6e;
+}
+
+.est-seat-worth {
+  color: #6be38f;
+}
+
+.est-seat-out {
+  color: #ff5a6e;
+  font-weight: 700;
+  font-size: var(--step--1);
+}
+
+.est-seat-jail {
+  color: var(--sky);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.est-delta {
+  position: absolute;
+  inset-inline-end: 8px;
+  top: -10px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: var(--step-0);
+  pointer-events: none;
+  animation: float-up 1600ms ease-out both;
+}
+
+.est-delta.is-gain {
+  color: #6be38f;
+}
+
+.est-delta.is-loss {
+  color: #ff5a6e;
+}
+
+/* The board: 8 squares wide and 8 to 16 tall (by how many places it has), the action in the middle.
+   On the taller boards the rows are a little shorter so the board fits better on a phone. */
+.est-board {
+  --rows: 8;
+  --cols: 8;
+  --row-h: 1;
+  position: relative;
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  gap: 2px;
+  width: 100%;
+  aspect-ratio: var(--cols) / calc(var(--rows) * var(--row-h));
+  padding: 3px;
+  border-radius: 10px;
+  background: #e9edf7;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.sq {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 1px 2px;
+  border: 0;
+  border-radius: 3px;
+  background: #fff;
+  color: #2b2140;
+  font: inherit;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+/* Places are filled with their group's colour, like on the Bankroll board. */
+.sq-prop {
+  background: var(--g);
+  color: #fff;
+}
+
+.sq-name {
+  display: block;
+  width: 100%;
+  font-weight: 800;
+  /* Shrink just enough for the longest word to fit the square. */
+  font-size: clamp(6px, calc((100cqi - 26px) / 8 / (var(--chars) * var(--glyph-w, 0.74))), 10.5px);
+  line-height: 1.05;
+  text-align: center;
+  text-transform: uppercase;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+}
+
+.sq-station .sq-name,
+.sq.is-corner .sq-name {
+  color: #4d5675;
+  text-shadow: none;
+}
+
+/* Arabic letters join up and take less room than capital Latin letters. */
+:lang(ar) .sq-name {
+  --glyph-w: 0.5;
+  font-size: clamp(7px, calc((100cqi - 26px) / 8 / (var(--chars) * var(--glyph-w))), 12px);
+}
+
+/* Price (for sale) or rent (owned, in the owner's colour) along the top. */
+.sq-tag {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 3px;
+  border-radius: 4px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(7px, 2.4cqi, 11px);
+  line-height: 1.35;
+  white-space: nowrap;
+  color: #fff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
+}
+
+.sq-station .sq-tag:not(.is-rent) {
+  color: #4d5675;
+  text-shadow: none;
+}
+
+.sq-tag.is-rent {
+  background: var(--owner);
+  color: #1a1530;
+  text-shadow: none;
+  box-shadow: 0 0 0 1.5px #fff;
+}
+
+.sq.is-owned {
+  box-shadow: inset 0 0 0 2.5px var(--owner);
+}
+
+.sq-prop.is-owned {
+  box-shadow: inset 0 -4px 0 var(--owner);
+}
+
+.sq-prop.is-set {
+  box-shadow:
+    inset 0 -4px 0 var(--owner),
+    inset 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+
+.sq-icon {
+  width: 50%;
+  height: auto;
+  margin-block: auto 1px;
+}
+
+/* Leave room for the price along the top. */
+.sq:has(.sq-tag) {
+  padding-top: 15px;
+}
+
+.sq.is-corner {
+  justify-content: center;
+  gap: 1px;
+  background: #fff;
+}
+
+.sq-corner-icon {
+  width: 64%;
+  height: auto;
+}
+
+.sq-start {
+  background: #e7fbf3;
+}
+
+.sq-jail {
+  background: #e8f3ff;
+}
+
+.sq-court {
+  background: #fff3e6;
+}
+
+.sq-luck {
+  background: #f1ecff;
+}
+
+.sq-buildings {
+  position: absolute;
+  bottom: 3px;
+  inset-inline: 0;
+  display: flex;
+  justify-content: center;
+  gap: 1px;
+  pointer-events: none;
+}
+
+.sq-prop:has(.sq-buildings) .sq-name {
+  margin-bottom: 9px;
+}
+
+.sq-buildings svg {
+  width: 8px;
+  height: 8px;
+  fill: #fff;
+  stroke: #1f1a3d;
+  stroke-width: 1;
+  animation: pop-in 420ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+.sq.is-offer,
+.sq.is-picked {
+  outline: 3px solid var(--lantern);
+  outline-offset: -1px;
+  z-index: 1;
+}
+
+.sq.is-offer {
+  animation: glow 1.2s ease-in-out infinite;
+}
+
+@keyframes sq-flash {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  30% {
+    transform: scale(1.18);
+    filter: brightness(1.4);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+.sq.is-fresh {
+  animation: sq-flash 700ms ease both;
+  z-index: 1;
+}
+
+/* The middle of the board. */
+.est-board:not(.size-20) {
+  --row-h: 0.84;
+}
+
+/* On the tall boards the die and what's happening stay in view while you scroll. */
+.est-board:not(.size-20) .est-center {
+  align-items: flex-start;
+  overflow: clip;
+}
+
+.est-board:not(.size-20) .est-stage {
+  position: sticky;
+  top: 33vh;
+  margin-top: 12px;
+}
+
+.est-center {
+  grid-row: 2 / var(--rows);
+  grid-column: 2 / var(--cols);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 6px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #c9d6ec 0%, #b7c6e2 100%);
+  color: #2b2140;
+  overflow: hidden;
+}
+
+.est-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-height: 100%;
+}
+
+.est-bubble {
+  position: relative;
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: #fff;
+  color: #2b2140;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(0.8rem, 4.2cqi, 1.05rem);
+  line-height: 1.25;
+  text-align: center;
+  unicode-bidi: plaintext;
+  box-shadow: 0 3px 0 rgba(43, 33, 64, 0.15);
+  animation: pop-in 360ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+
+.est-bubble.is-small {
+  font-size: clamp(0.72rem, 3.6cqi, 0.9rem);
+  padding: 5px 10px;
+}
+
+.est-bubble.is-go {
+  background: var(--lantern);
+  color: var(--lantern-ink);
+}
+
+.est-die-button {
+  padding: 6px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  cursor: pointer;
+  animation: wiggle 1.4s ease-in-out infinite;
+}
+
+.est-die-button:active {
+  transform: scale(0.92);
+}
+
+.dice {
+  display: flex;
+  gap: 10px;
+}
+
+.die {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 3px;
+  width: clamp(44px, 16cqi, 64px);
+  height: clamp(44px, 16cqi, 64px);
+  padding: 8px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow:
+    0 4px 0 #9aa6c4,
+    0 8px 14px rgba(0, 0, 0, 0.2);
+}
+
+.die .pip {
+  border-radius: 50%;
+  background: #2f6fe0;
+}
+
 @keyframes dice-tumble {
   0% {
     transform: rotate(0) translateY(0);
@@ -4015,25 +4341,21 @@ body::before {
   animation: dice-tumble 260ms linear infinite;
 }
 
-.die.is-rolling + .die.is-rolling {
-  animation-direction: reverse;
-  animation-duration: 300ms;
-}
-
 .die.is-landed {
   animation: dice-land 320ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
 }
 
+/* A six rolls again: it glows. */
 .dice.is-double .die {
   box-shadow:
-    0 3px 0 #cdbd96,
-    0 0 16px 3px rgba(255, 201, 74, 0.7);
+    0 4px 0 #9aa6c4,
+    0 0 18px 4px rgba(255, 201, 74, 0.85);
 }
 
 /* Tokens: their own layer over the board, hopping between squares. */
 .est-pieces {
   position: absolute;
-  inset: 4px;
+  inset: 3px;
   pointer-events: none;
   z-index: 2;
 }
@@ -4049,25 +4371,25 @@ body::before {
 
 .piece-body {
   position: absolute;
-  left: -6px;
-  top: -6px;
-  width: 12px;
-  height: 12px;
+  left: -7px;
+  top: -7px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   box-shadow:
-    0 0 0 2px var(--night),
-    0 2px 4px rgba(0, 0, 0, 0.5);
+    0 0 0 2px #fff,
+    0 2px 5px rgba(0, 0, 0, 0.55);
 }
 
 .piece.is-turn .piece-body {
-  left: -8px;
-  top: -8px;
-  width: 16px;
-  height: 16px;
+  left: -9px;
+  top: -9px;
+  width: 18px;
+  height: 18px;
   box-shadow:
-    0 0 0 2px var(--night),
-    0 0 0 4px var(--ink),
-    0 0 14px 4px rgba(255, 255, 255, 0.35);
+    0 0 0 2.5px #fff,
+    0 0 0 4.5px #1f1a3d,
+    0 0 14px 4px rgba(255, 255, 255, 0.5);
 }
 
 @keyframes hop {
@@ -4088,107 +4410,335 @@ body::before {
   animation: glow 1.6s ease-in-out infinite;
 }
 
-/* A square that was just bought or built on flashes. */
-@keyframes sq-flash {
-  0% {
-    transform: scale(1);
-    filter: brightness(1);
-  }
-  30% {
-    transform: scale(1.18);
-    filter: brightness(1.6);
-  }
-  100% {
-    transform: scale(1);
-    filter: brightness(1);
-  }
-}
-
-.sq.is-fresh {
-  animation: sq-flash 700ms ease both;
-  z-index: 1;
-}
-
-.sq-houses {
-  animation: pop-in 420ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
-}
-
-/* A completed colour set glows when it fills in. */
-.sq-prop.is-set {
-  animation: glow 1.2s ease 2;
-}
-
-/* Floating +/− money next to each player. */
-.est-money {
-  position: relative;
-}
-
-.est-delta {
-  position: absolute;
-  inset-inline-end: 0;
-  top: -14px;
-  font-family: var(--display);
-  font-weight: 800;
-  font-size: var(--step-0);
-  pointer-events: none;
-  animation: float-up 1600ms ease-out both;
-}
-
-.est-delta.is-gain {
-  color: var(--mint);
-}
-
-.est-delta.is-loss {
-  color: var(--rose);
-}
-
-/* Whose turn: pops in each turn, and glows when it's yours. */
-.est-turn {
-  padding: 4px 12px;
-  border-radius: 999px;
-  animation: pop-in 420ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
-}
-
-.est-turn.is-me {
-  background: rgba(255, 201, 74, 0.15);
-  color: var(--lantern);
-  animation:
-    pop-in 420ms cubic-bezier(0.3, 1.5, 0.5, 1) both,
-    glow 1.8s ease-in-out 420ms infinite;
-}
-
-/* Cards flip in. */
+/* A card from the Luck corner. */
 .est-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 92%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fff;
+  color: #2b2140;
+  border-top: 6px solid #9b6bff;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+  text-align: center;
   animation: flip-in 480ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
 
-.est-recent li {
-  animation: rise-in 300ms ease both;
+.est-card-title {
+  font-family: var(--display);
+  font-weight: 800;
+  color: #7a5cff;
+  font-size: var(--step--1);
 }
 
-.est-info {
-  animation: rise-in 260ms ease both;
+.est-card-text {
+  font-weight: 600;
+  font-size: clamp(0.8rem, 3.8cqi, 1rem);
+  line-height: 1.35;
+  unicode-bidi: plaintext;
 }
 
-/* ---------- Sudan Estates: The Court ---------- */
+/* A place's card (price and rents). */
+.est-deed {
+  width: 100%;
+  max-width: 260px;
+  border-radius: 10px;
+  background: #fff;
+  color: #2b2140;
+  overflow: hidden;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+  animation: flip-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
 
-.sq-court {
-  background: #3b2a55;
-  color: #e2c8ff;
+.est-deed-band {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px;
+  background: var(--g, #e8ecfb);
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: var(--step-1);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.est-deed.is-station .est-deed-band {
+  color: #2b2140;
+  text-shadow: none;
+}
+
+.est-deed-band .sq-icon {
+  width: 26px;
+  margin: 0;
+}
+
+.est-deed-price {
+  padding: 6px 10px 2px;
+  text-align: center;
+  font-size: var(--step--1);
+}
+
+.est-deed-price strong {
+  font-family: var(--display);
+  font-size: var(--step-1);
+}
+
+.est-deed-rent {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--step--1);
+}
+
+.est-deed-rent td {
+  padding: 3px 12px;
+}
+
+.est-deed-rent td:last-child {
+  text-align: end;
   font-weight: 700;
-}
-
-.est-chip-price {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--lantern);
   font-variant-numeric: tabular-nums;
 }
 
-.est-chip.is-on .est-chip-price {
+.est-deed-rent tr.is-now {
+  background: #fff3c4;
+}
+
+.est-deed-note {
+  margin: 0;
+  padding: 6px 12px 10px;
+  color: #6b6688;
+  font-size: 0.8rem;
+}
+
+/* On the board the card has to be small. */
+.est-deed.is-compact {
+  max-width: 200px;
+}
+
+.est-deed.is-compact .est-deed-band {
+  padding: 5px;
+  font-size: var(--step-0);
+}
+
+.est-deed.is-compact .est-deed-price {
+  padding: 3px 8px 0;
+}
+
+.est-deed.is-compact .est-deed-rent {
+  font-size: 0.72rem;
+}
+
+.est-deed.is-compact .est-deed-rent td {
+  padding: 1px 10px;
+}
+
+.est-sheet .est-deed {
+  max-width: none;
+}
+
+.est-owner-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  unicode-bidi: plaintext;
+}
+
+/* Your places, with Build and Sell. */
+.est-mine.is-debt {
+  border-radius: 14px;
+  box-shadow: 0 0 0 2px #ff5a6e;
+  animation: glow 1.4s ease-in-out infinite;
+}
+
+.est-mine-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.est-mine-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: var(--dusk);
+  border-inline-start: 6px solid var(--g, #b9bfd6);
+}
+
+.est-mine-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.est-mine-name .sq-icon {
+  width: 26px;
+  margin: 0;
+  flex: none;
+}
+
+.est-mine-swatch {
+  display: none;
+}
+
+.est-mine-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.est-mine-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.est-mine-b {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.est-mine-b span {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--dusk-2);
+}
+
+.est-mine-b span.is-on {
+  background: var(--mint);
+}
+
+.est-mine-tip {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+.btn-build {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+
+.btn-sell {
+  border-color: var(--rose);
+  color: var(--rose);
+}
+
+.est-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--step--1);
+}
+
+.est-log li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  unicode-bidi: plaintext;
+}
+
+.est-log li:first-child {
+  font-weight: 600;
+}
+
+.est-finish {
+  margin-top: 10px;
+}
+
+.est-cash {
+  font-family: var(--display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.est-info-text {
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* Place chips (The Court). */
+.est-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.place-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 0;
+  border-inline-start: 6px solid var(--g, #b9bfd6);
+  border-radius: 8px;
+  background: var(--dusk);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--step--1);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+span.place-chip {
+  cursor: default;
+}
+
+.place-chip .sq-icon {
+  width: 20px;
+  margin: 0;
+}
+
+.chip-swatch {
+  display: none;
+}
+
+.chip-price {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--lantern);
+}
+
+.place-chip.is-on {
+  background: var(--lantern);
   color: var(--lantern-ink);
 }
 
+.place-chip.is-on .chip-price {
+  color: var(--lantern-ink);
+}
+
+/* The Court. */
 .est-court {
   display: flex;
   flex-direction: column;
@@ -4196,7 +4746,7 @@ body::before {
   padding: 16px;
   border-radius: 16px;
   background: linear-gradient(160deg, #3b2a55, #2a2148);
-  border: 2px solid #8a6cc8;
+  border: 2px solid #c98a4b;
   animation:
     pop-in 420ms cubic-bezier(0.3, 1.4, 0.5, 1) both,
     court-glow 2.4s ease-in-out 420ms infinite;
@@ -4205,10 +4755,10 @@ body::before {
 @keyframes court-glow {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(197, 155, 255, 0);
+    box-shadow: 0 0 0 0 rgba(255, 176, 98, 0);
   }
   50% {
-    box-shadow: 0 0 22px 2px rgba(197, 155, 255, 0.35);
+    box-shadow: 0 0 22px 2px rgba(255, 176, 98, 0.35);
   }
 }
 
@@ -4216,10 +4766,17 @@ body::before {
   display: flex;
   align-items: center;
   gap: 10px;
+  margin: 0;
   font-family: var(--display);
   font-weight: 800;
   font-size: var(--step-2);
-  color: #e2c8ff;
+  color: #ffd3a8;
+}
+
+.est-court-title .sq-corner-icon {
+  width: 32px;
+  transform-origin: 30% 80%;
+  animation: gavel-knock 2.4s ease-in-out infinite;
 }
 
 @keyframes gavel-knock {
@@ -4236,9 +4793,39 @@ body::before {
   }
 }
 
-.gavel {
-  transform-origin: 30% 80%;
-  animation: gavel-knock 2.4s ease-in-out infinite;
+/* The three steps, so everyone sees where the trade is. */
+.est-court-steps {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.est-court-steps li {
+  flex: 1;
+  padding: 6px 4px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.2);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: center;
+  counter-increment: step;
+}
+
+.est-court-steps li::before {
+  content: counter(step) ". ";
+}
+
+.est-court-steps li.is-now {
+  background: #c98a4b;
+  color: #1f1a3d;
+}
+
+.est-court-steps li.is-done {
+  color: var(--ink);
 }
 
 .est-court-give {
@@ -4270,12 +4857,14 @@ body::before {
 .est-court-pick {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
   width: 100%;
   min-height: 48px;
   padding: 6px 10px;
+  border: 0;
   border-radius: 12px;
-  background: rgba(0, 0, 0, 0.18);
+  background: rgba(0, 0, 0, 0.2);
   color: var(--ink);
   font: inherit;
   text-align: start;
@@ -4289,6 +4878,16 @@ body::before {
 
 .est-court-pick:active {
   transform: scale(0.98);
+}
+
+.est-court-take {
+  margin-inline-start: auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--lantern);
+  color: var(--lantern-ink);
+  font-weight: 700;
+  font-size: 0.8rem;
 }
 
 .est-court-who {
@@ -4308,4 +4907,446 @@ body::before {
 .est-court-status {
   color: var(--muted);
   font-size: var(--step--1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .est-die-button,
+  .est-seat.is-turn,
+  .sq.is-offer,
+  .est-court,
+  .est-court-pick,
+  .est-court-title .sq-corner-icon,
+  .est-mine.is-debt {
+    animation: none;
+  }
+}
+
+/* =====================================================================
+   Each game's own look: an accent colour (header, timer, glow at the top
+   of the screen) so every game feels like its own thing.
+   ===================================================================== */
+
+html[data-game="imposter"] { --accent: #ff6b8b; }
+html[data-game="friends"] { --accent: #5fe3b5; }
+html[data-game="bluff"] { --accent: #ffc94a; }
+html[data-game="categories"] { --accent: #7cc4ff; }
+html[data-game="bomb"] { --accent: #ff9f5a; }
+html[data-game="werewolf"] { --accent: #c59bff; }
+html[data-game="spies"] { --accent: #e0a060; }
+html[data-game="wave"] { --accent: #f78fff; }
+html[data-game="taboo"] { --accent: #ff6b8b; }
+html[data-game="charades"] { --accent: #5fe3b5; }
+html[data-game="draw"] { --accent: #7cc4ff; }
+html[data-game="feud"] { --accent: #ff9f5a; }
+html[data-game="estates"] { --accent: #6be38f; }
+
+html[data-game] body {
+  background:
+    radial-gradient(140% 38% at 50% -8%, color-mix(in srgb, var(--accent) 34%, var(--night)) 0%, transparent 70%) no-repeat,
+    var(--night);
+  background-attachment: fixed;
+}
+
+/* Werewolf is played at night: a darker sky. */
+html[data-game="werewolf"] body {
+  background:
+    radial-gradient(140% 38% at 50% -8%, #3b2a6e 0%, transparent 70%) no-repeat,
+    #140f2b;
+  background-attachment: fixed;
+}
+
+.game-head .game-mark {
+  width: 40px;
+  height: 40px;
+  font-size: 1.4rem;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, var(--lantern)) 40%, transparent);
+}
+
+.game-head .game-mark svg {
+  width: 24px;
+  height: 24px;
+}
+
+.game-head-row {
+  justify-content: flex-start;
+}
+
+.game-head-row .game-round {
+  flex: 1;
+  min-width: 0;
+}
+
+.game-head .game-name {
+  color: var(--accent, var(--ink));
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: var(--step-0);
+}
+
+.game-head-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.game-head .countdown-fill {
+  background: var(--accent, var(--lantern));
+}
+
+.game-head .countdown.urgent .countdown-fill {
+  background: var(--rose);
+}
+
+/* The "?" button: how to play this game. */
+.how-button {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 2px solid var(--accent, var(--lantern));
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent, var(--lantern));
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+.how-button-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.how-button:active {
+  transform: scale(0.92);
+}
+
+.how-sheet {
+  --accent: var(--lantern);
+}
+
+.how-sheet.game-imposter { --accent: #ff6b8b; }
+.how-sheet.game-friends { --accent: #5fe3b5; }
+.how-sheet.game-bluff { --accent: #ffc94a; }
+.how-sheet.game-categories { --accent: #7cc4ff; }
+.how-sheet.game-bomb { --accent: #ff9f5a; }
+.how-sheet.game-werewolf { --accent: #c59bff; }
+.how-sheet.game-spies { --accent: #e0a060; }
+.how-sheet.game-wave { --accent: #f78fff; }
+.how-sheet.game-taboo { --accent: #ff6b8b; }
+.how-sheet.game-charades { --accent: #5fe3b5; }
+.how-sheet.game-draw { --accent: #7cc4ff; }
+.how-sheet.game-feud { --accent: #ff9f5a; }
+.how-sheet.game-estates { --accent: #6be38f; }
+
+.how-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.how-kicker {
+  margin: 0;
+  color: var(--accent);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 0.8rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.how-head .sheet-title {
+  margin: 0;
+}
+
+.how-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  counter-reset: how;
+}
+
+.how-steps li {
+  position: relative;
+  padding: 10px 12px;
+  padding-inline-start: 46px;
+  border-radius: 12px;
+  background: var(--dusk);
+  line-height: 1.45;
+  counter-increment: how;
+  animation: rise-in 300ms ease both;
+}
+
+.how-steps li:nth-child(2) { animation-delay: 60ms; }
+.how-steps li:nth-child(3) { animation-delay: 120ms; }
+.how-steps li:nth-child(4) { animation-delay: 180ms; }
+.how-steps li:nth-child(5) { animation-delay: 240ms; }
+.how-steps li:nth-child(6) { animation-delay: 300ms; }
+.how-steps li:nth-child(7) { animation-delay: 360ms; }
+
+.how-steps li::before {
+  content: counter(how);
+  position: absolute;
+  inset-inline-start: 10px;
+  top: 10px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--night);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+/* In the lobby: how to play the chosen game. */
+.how-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 2px dashed var(--rule);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.how-link-q {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--lantern);
+  color: var(--lantern-ink);
+  font-family: var(--display);
+  font-weight: 800;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .how-steps li {
+    animation: none;
+  }
+}
+
+/* =====================================================================
+   Voice chat
+   ===================================================================== */
+
+.topbar-start {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.voice-buttons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.voice-open,
+.voice-mic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 2px solid var(--rule);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease;
+}
+
+.voice-open.is-in {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+
+.voice-open.is-talking,
+.voice-mic.is-talking {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mint) 45%, transparent);
+}
+
+.voice-count {
+  position: absolute;
+  top: -6px;
+  inset-inline-end: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--mint);
+  color: var(--night);
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+}
+
+.voice-mic {
+  border-color: var(--mint);
+  background: color-mix(in srgb, var(--mint) 18%, transparent);
+  color: var(--mint);
+}
+
+.voice-mic.is-muted {
+  border-color: var(--rose);
+  background: color-mix(in srgb, var(--rose) 18%, transparent);
+  color: var(--rose);
+}
+
+.voice-sheet .sheet-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.voice-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.voice-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: var(--dusk);
+}
+
+.voice-pic {
+  flex: none;
+  border-radius: 50%;
+  transition: box-shadow 120ms ease;
+}
+
+.voice-list li.is-talking .voice-pic {
+  box-shadow:
+    0 0 0 3px var(--night),
+    0 0 0 6px var(--mint);
+}
+
+.voice-who {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.voice-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  unicode-bidi: plaintext;
+}
+
+.voice-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.voice-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.voice-tag svg {
+  width: 14px;
+  height: 14px;
+}
+
+.voice-tag.is-muted,
+.voice-tag.is-failed {
+  color: var(--rose);
+}
+
+.voice-tag.is-connecting {
+  animation: twinkle 0.8s ease-in-out infinite alternate;
+}
+
+.voice-silence {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--dusk-2);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.voice-silence.is-on {
+  background: color-mix(in srgb, var(--rose) 25%, var(--dusk-2));
+  color: var(--rose);
+}
+
+.voice-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--rose) 18%, var(--dusk));
+  color: var(--ink);
+  font-size: var(--step--1);
+}
+
+.voice-sheet .btn svg {
+  vertical-align: -4px;
+}
+
+.voice-tip {
+  margin: 0;
+  text-align: center;
+}
+
+@media (max-width: 380px) {
+  .topbar-start {
+    gap: 6px;
+  }
+
+  .topbar-end {
+    gap: 10px;
+  }
+
+  .voice-open,
+  .voice-mic {
+    width: 32px;
+    height: 32px;
+  }
 }

@@ -1,21 +1,21 @@
 /**
- * Motion and sound for Sudan Estates: tumbling dice, tokens hopping square by
+ * Motion and sound for Sudan Estates: a tumbling die, tokens hopping square by
  * square, floating money changes, flashes on bought squares, and a sound for
  * each kind of event. Everything here is just for show; the server decides
  * what happens.
  */
 import { useEffect, useRef, useState } from "react";
 import type { EstatesEvent, EstatesView } from "../../../shared/types";
-import { confetti, reducedMotion, sfx } from "../../fx";
+import { getBoard } from "../../../content/estates";
+import { reducedMotion, sfx } from "../../fx";
 
 const ROLL_MS = 650;
 const HOP_MS = 150;
-const BOARD_SIZE = 40;
 
 /** Pip positions on a 3 × 3 grid. */
 const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 
-function Face({ n, rolling }: { n: number; rolling: boolean }) {
+export function DieFace({ n, rolling = false }: { n: number; rolling?: boolean }) {
   return (
     <span className={`die${rolling ? " is-rolling" : " is-landed"}`}>
       {Array.from({ length: 9 }, (_, k) => (
@@ -25,28 +25,28 @@ function Face({ n, rolling }: { n: number; rolling: boolean }) {
   );
 }
 
-/** Two dice that tumble for a moment whenever a new roll arrives, then land on the real numbers. */
-export function RollingDice({ dice, rollSeq }: { dice: [number, number]; rollSeq: number }) {
-  const [shown, setShown] = useState<[number, number]>(dice);
+/** One die that tumbles for a moment whenever a new roll arrives, then lands on the real number. */
+export function RollingDie({ n, rollSeq }: { n: number; rollSeq: number }) {
+  const [shown, setShown] = useState(n);
   const [rolling, setRolling] = useState(false);
   const first = useRef(true);
 
   useEffect(() => {
     if (first.current) {
       first.current = false;
-      setShown(dice);
+      setShown(n);
       return;
     }
     if (reducedMotion()) {
-      setShown(dice);
+      setShown(n);
       return;
     }
     sfx.dice();
     setRolling(true);
-    const spin = setInterval(() => setShown([1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]), 70);
+    const spin = setInterval(() => setShown(1 + Math.floor(Math.random() * 6)), 70);
     const stop = setTimeout(() => {
       clearInterval(spin);
-      setShown(dice);
+      setShown(n);
       setRolling(false);
     }, ROLL_MS);
     return () => {
@@ -55,11 +55,9 @@ export function RollingDice({ dice, rollSeq }: { dice: [number, number]; rollSeq
     };
   }, [rollSeq]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const double = !rolling && dice[0] === dice[1];
   return (
-    <div className={`dice${double ? " is-double" : ""}`} dir="ltr" aria-label={rolling ? "" : `${dice[0]} ${dice[1]}`}>
-      <Face n={shown[0]} rolling={rolling} />
-      <Face n={shown[1]} rolling={rolling} />
+    <div className={`dice${!rolling && n === 6 ? " is-double" : ""}`} dir="ltr" aria-label={rolling ? "" : String(n)}>
+      <DieFace n={shown} rolling={rolling} />
     </div>
   );
 }
@@ -70,6 +68,7 @@ export function RollingDice({ dice, rollSeq }: { dice: [number, number]; rollSeq
  * station, cards going back) go straight there.
  */
 export function useHops(g: EstatesView): { at: Record<string, number>; moving: Set<string> } {
+  const BOARD_SIZE = getBoard(g.board).length;
   const target = Object.fromEntries(g.order.map((id) => [id, g.players[id].pos]));
   const key = g.order.map((id) => target[id]).join(",");
   const [at, setAt] = useState<Record<string, number>>(target);
@@ -85,7 +84,7 @@ export function useHops(g: EstatesView): { at: Record<string, number>; moving: S
       if (from === to) continue;
       const steps = (to - from + BOARD_SIZE) % BOARD_SIZE;
       const jailed = g.players[id].jail > 0;
-      if (reducedMotion() || jailed || steps > 12) {
+      if (reducedMotion() || jailed || steps > 7) {
         setAt((a) => ({ ...a, [id]: to }));
         continue;
       }
@@ -141,7 +140,7 @@ export function useCashChanges(g: EstatesView): Record<string, { n: number; key:
 
 /** Squares whose owner or houses just changed, for a short flash. */
 export function useFreshSquares(g: EstatesView): Set<number> {
-  const key = g.owners.map((o, i) => `${o ?? ""}:${g.houses[i]}`).join("|");
+  const key = g.owners.map((o, i) => `${o ?? ""}:${g.buildings[i]}`).join("|");
   const prev = useRef(key.split("|"));
   const [fresh, setFresh] = useState<Set<number>>(new Set());
   useEffect(() => {
@@ -170,25 +169,20 @@ export function useEstatesSounds(g: EstatesView, you: string) {
     const later = (fn: () => void) => setTimeout(fn, has("roll") ? ROLL_MS + 250 : 0);
     const bankrupt = has("bankrupt");
     const jail = has("jail");
-    const pot = has("pot");
     const rent = has("rent") as Extract<EstatesEvent, { t: "rent" }> | undefined;
     if (bankrupt) later(sfx.boom);
     else if (jail) later(sfx.siren);
-    else if (pot) {
-      later(() => {
-        sfx.coin();
-        if (pot.p === you) confetti(0.5);
-      });
-    } else if (rent) later(rent.p === you ? sfx.pay : rent.to === you ? sfx.coin : sfx.pay);
+    else if (has("debt")) later(sfx.pay);
+    else if (rent) later(rent.p === you ? sfx.pay : rent.to === you ? sfx.coin : sfx.pay);
     else if (has("card")) later(sfx.flip);
-    else if (has("court")) later(() => {
-      sfx.gavel();
-      sfx.coin();
-    });
+    else if (has("court"))
+      later(() => {
+        sfx.gavel();
+        sfx.coin();
+      });
     else if (has("buy") || has("start")) later(sfx.coin);
     else if (has("build")) sfx.build();
-    else if (has("sell") || has("mortgage")) sfx.pay();
-    else if (has("unmortgage")) sfx.coin();
+    else if (has("sellplace")) sfx.coin();
     else if (has("leave")) later(sfx.ding);
   }, [latest]); // eslint-disable-line react-hooks/exhaustive-deps
 }

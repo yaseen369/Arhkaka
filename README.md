@@ -16,15 +16,17 @@ The host picks a game in the lobby. Individual scores and team scores both add u
 | **Categories race** (حيوان نبات جماد) | 2+ | A letter and five categories. The first to fill all five presses stop. Then everyone checks the answers. | +2 for an answer nobody else gave, +1 for a shared one. |
 | **Word bomb** (قنبلة الكلمات) | 2+ | Type a word containing the letters shown, then the bomb passes on. The fuse time is secret. | Winner +3, runner-up +1. |
 | **Werewolf** (الذئاب) | 5+ | Secret roles: wolves (1–3), a seer, a doctor, villagers. At night everyone picks someone on their phone (wolves attack, the seer checks, the doctor protects); by day everyone votes to send someone away. The app is the narrator. | +3 for everyone on the winning side. |
-| **Sudan Estates** (عقارات السودان) | 2–8 | A property-trading board game on a board of Sudanese places, from Wadi Halfa through Omdurman, Khartoum and Bahri to Al-Zakyab and Shambat. Roll, buy places, collect rent, build houses and hotels on whole colour sets, and mortgage. Trading only happens at **The Court (المحكمة)**: the player who lands there puts up one of their places (or skips), everyone else offers one of theirs (or passes), and the player picks one offer (or skips); both traders get 100. Luck and Neighbourhood (الحلة) cards; the Arabic cards are in Sudanese Arabic. Host options: rounds (10, 20, 30 or no limit), winning net worth (starting money + 1000, 2000 or 3500, or off), starting money (presets or any amount from 500 to 20000), money for passing Start, turn speed, and a tea break jackpot. The host can also finish at any time (richest wins). Each phone shows place names in its own language. | 1st +5, 2nd +3, 3rd +1. |
+| **Sudan Estates** (عقارات السودان) | 2–8 | A property-trading board game played with the rules of Plato's **Bankroll**, on a board of Sudanese places. The host picks the board: **20 cities** (Bankroll's own 28-square board), **25, 30 or 35 cities** for bigger groups (always 8 squares wide, taller as it grows). Cities come in colour groups of 2 and 3, and every group of 3 has a station inside it (Railway, River ferry, Bus terminal, Sea port, Merowe Dam, Roseires Dam, Airport), so its three cities are never side by side. The bottom row always reads, left to right from Start: Al-Zakyab, Shambat, Khartoum, Airport, Bahri, Omdurman. Four corners: Start, Luck, the police station, The Court. Roll **one die** (a 6 rolls again); buy places; rent doubles on a whole colour set; build up to 3 buildings per place, on your own turn; station rent is 50 × the stations the owner has. Sell any place back to the bank for 80% on your turn; no mortgages. Police station: 3 turns, or pay 150. Cash can go negative: below −500 you must sell places; out at net worth 0 (places go back to the bank). Trading only happens at **The Court (المحكمة)**: put up a place, the others each offer one, pick one; both traders get 100. Later players start with a little more (+25 per seat). The board looks like Bankroll's: prices on the squares (rent in the owner's colour once bought), players around the board with cash and net worth in green, the die and what's happening in the middle. Host options: board size (20, 25, 30 or 35 cities), rounds (10, 20, 30, 50 or no limit), net worth to win (3000, 5000, 7000 or off), starting money (presets or any amount from 500 to 20000), money for passing Start, turn speed. | 1st +5, 2nd +3, 3rd +1. |
 
 ### Team games (blue vs orange, 4+ players, at least 2 per team)
 
 In the lobby the host can shuffle the teams or tap a player to move them.
 
+Every game has its own colour and badge, and a **?** button in its header (and a "How to play" link in the lobby) that shows its rules step by step, in both languages.
+
 | Game | How it works | Points (to the team) |
 |---|---|---|
-| **Spymasters** (الجواسيس) | 25 words. Each team's spymaster sees which words are theirs and gives one-word clues with a number. The team taps a word to suggest it and taps again to open it. Avoid the assassin. | +3 for the winning team. |
+| **Spymasters** (الجواسيس) | 25 words, laid out like the Codenames board: each team's panel (cards left, operatives, spymaster), a game log of clues and the cards opened for each, and the clue bar (YOUR CLUE, − n +, send). Each team's spymaster sees which words are theirs and gives one-word clues with a number. The team taps a word to suggest it and taps again to open it. Avoid the assassin. | +3 for the winning team. |
 | **Same wavelength** (على نفس الموجة) | A scale like "Cold ↔ Hot". The psychic sees a hidden spot and gives a clue; their team turns a shared dial; the other team bets left or right. | 4, 3 or 2 by distance; +1 to the other team for a right bet. |
 | **Forbidden words** (الكلمة الممنوعة) | 60-second turns. Describe the word without saying it or its four banned words. The other team sees the card and can buzz. | +1 per word, −1 per buzz. |
 | **Act it out** (مثّلها) | 60-second turns of acting words out without speaking. | +1 per word. |
@@ -57,6 +59,35 @@ You'll get an address like `https://sahra.YOUR-SUBDOMAIN.workers.dev`. Share it 
 
 (Sahra used to run on PartyKit's hosted platform, which shut down on 23 October 2026.)
 
+## Voice chat
+
+Anyone in a room can tap the headset button at the top to join the room's voice chat, then mute themselves with the mic button, turn someone else down on their own phone, or leave. Speaking lights show who is talking, and it keeps going while you play.
+
+Audio goes straight from phone to phone (WebRTC); the room server only passes the set-up messages along and keeps the list of who is in the voice chat. It needs https (the deployed site) or localhost; phones testing over Wi‑Fi at `http://192.168…` can't use the microphone.
+
+Phones on mobile networks often can't reach each other directly and need a relay (TURN). Cloudflare's is free for the first 1,000 GB a month (voice uses very little). To turn it on:
+
+1. In the Cloudflare dashboard, go to **Realtime → TURN Server** and create a TURN key. You get a **Turn Token ID** and an **API token**.
+2. `npx wrangler secret put TURN_KEY_ID` (paste the Token ID), then `npx wrangler secret put TURN_KEY_API_TOKEN` (paste the API token).
+3. `npm run deploy`.
+
+Without these, voice still works when the phones can reach each other (same Wi‑Fi, most home internet), using free STUN servers.
+
+## Player accounts (optional)
+
+Players can sign in with Google to get a profile (name and Google picture), a friend code, friends, invites to rooms, their stats and weekly and all-time leaderboards. Signing in is optional: guests play exactly as before, and their games aren't recorded. Accounts use [Supabase](https://supabase.com) (free plan). Until `shared/accounts.ts` is filled in, the account button doesn't appear and nothing loads.
+
+To turn accounts on:
+
+1. Create a Supabase project. In **SQL Editor**, run all of `supabase/schema.sql` (it's safe to run again after changes).
+2. In Google Cloud Console, create an OAuth client (type *Web application*) with this authorised redirect URI: `https://YOUR-PROJECT-REF.supabase.co/auth/v1/callback`. In Supabase, go to **Authentication → Sign In / Providers → Google**, turn it on and paste the client ID and secret.
+3. In Supabase **Authentication → URL Configuration**, set the Site URL to your site (for example `https://sahra.yaseen69.workers.dev`) and add redirect URLs for it and for `http://localhost:1999`.
+4. Put the Project URL and the **publishable** key (`sb_publishable_…`) in `shared/accounts.ts`. These are meant to be public.
+5. Give the room server the **secret** key (`sb_secret_…`) so it can record results: `npx wrangler secret put SUPABASE_SECRET_KEY`. For `npm run dev`, put `SUPABASE_SECRET_KEY=…` in a `.dev.vars` file instead (it's git-ignored). Never put the secret key in the code.
+6. `npm run deploy`.
+
+How it works: the phone sends its sign-in token when it joins a room; the room server checks it with Supabase, and when a game finishes it records each signed-in player's points and whether they won. Players can't write results themselves; the database only accepts them from the server. Friends, invites, stats and leaderboards are database functions in `schema.sql`, protected by row-level security.
+
 ---
 
 ## How the project is organised
@@ -68,8 +99,10 @@ party/
   games/index.ts       The list of games
   games/<game>.ts      Rules for each game (turns.ts runs Forbidden words, Act it out and Draw relay)
   games/dictionary.ts  Loads the Word bomb word lists
+  accounts.ts          Checks sign-in tokens and records finished games in Supabase
 shared/
   types.ts             Messages and data shared by server and app; timers and limits
+  accounts.ts          Supabase address and publishable key (empty = accounts off)
   normalize.ts         Compares answers in Arabic and English (see below)
 content/
   imposter-words.ts    Imposter word pairs
@@ -85,11 +118,18 @@ content/
 app/
   App.tsx              Switches between home, lobby and game; language and RTL
   useRoom.ts           Connects the phone to its room and keeps the latest state
+  voice.ts             Voice chat: the phone-to-phone audio connections, mute, speaking lights
+  VoiceChat.tsx        The voice chat buttons and sheet
+  HowToPlay.tsx        The "How to play" sheet for every game
+  account.ts           Google sign-in, profile, friends, invites, stats, leaderboard calls
+  AccountSheet.tsx     The account sheet: profile, leaderboard, stats, friends
   i18n.ts              All interface text in English and Arabic
   screens/             Home, Lobby, and games/ with one screen per game
   gameUi.tsx           Pieces every game screen shares (header, scores, next round)
   components.tsx       Avatar, countdown, the hold-to-see secret card
   styles.css           All styling (phone first, right-to-left ready)
+supabase/
+  schema.sql           Database tables, security rules and functions for accounts
 public/                index.html and the icon; the build goes in public/dist
   words/               Word bomb dictionaries (en.txt, ar.txt) and their licenses
 scripts/

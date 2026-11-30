@@ -10,8 +10,24 @@ function colorFor(id: string): string {
   return AVATAR_COLORS[h % AVATAR_COLORS.length];
 }
 
-export function Avatar({ player, size = 36 }: { player: Pick<PublicPlayer, "id" | "name">; size?: number }) {
+export function Avatar({ player, size = 36 }: { player: Pick<PublicPlayer, "id" | "name" | "avatar">; size?: number }) {
   const initial = Array.from(player.name.trim())[0] ?? "?";
+  const [broken, setBroken] = useState(false);
+  if (player.avatar && !broken) {
+    return (
+      <img
+        className="avatar avatar-img"
+        src={player.avatar}
+        alt=""
+        width={size}
+        height={size}
+        referrerPolicy="no-referrer"
+        loading="lazy"
+        onError={() => setBroken(true)}
+        style={{ width: size, height: size }}
+      />
+    );
+  }
   return (
     <span
       className="avatar"

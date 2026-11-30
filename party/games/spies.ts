@@ -15,7 +15,7 @@
  *
  * Scoring: +3 for the winning team. Spymasters move around each team.
  */
-import { TIMERS, type GameAction, type Lang, type SpyColor, type SpiesPhase, type SpiesView, type TeamId, type TeamPoints } from "../../shared/types";
+import { TIMERS, type GameAction, type Lang, type SpyColor, type SpyLogEntry, type SpiesPhase, type SpiesView, type TeamId, type TeamPoints } from "../../shared/types";
 import { SPY_WORDS } from "../../content/spy-words";
 import { containsWord } from "../../shared/normalize";
 import { CHANGED, NO_CHANGE, awardTeam, cleanText, shuffle, teamMembers, type ActionResult, type Game, type GameContext, type RoundSetup } from "./game";
@@ -69,7 +69,7 @@ export class SpiesGame implements Game {
   clue: { word: string; count: number } | null = null;
   guessesLeft = 0;
   marks = new Map<string, number>(); // player -> card they suggested
-  log: { team: TeamId; word: string; count: number }[] = [];
+  log: SpyLogEntry[] = [];
   winner: TeamId | null = null;
   reason: "found_all" | "assassin" = "found_all";
   points: TeamPoints = [0, 0];
@@ -113,7 +113,7 @@ export class SpiesGame implements Game {
         );
         if (onBoard) return { changed: false, error: "clue_on_board" };
         this.clue = { word, count };
-        this.log.push({ team: this.turn, word, count });
+        this.log.push({ team: this.turn, word, count, picks: [] });
         this.guessesLeft = count + 1;
         this.marks.clear();
         this.phase = "guess";
@@ -125,7 +125,7 @@ export class SpiesGame implements Game {
         if (this.phase !== "guess" || !this.isOperative(playerId)) return NO_CHANGE;
         const card = Number(action.card);
         if (!Number.isInteger(card) || card < 0 || card >= 25 || this.revealed[card]) return NO_CHANGE;
-        if (this.marks.get(playerId) === card) this.open(card);
+        if (this.marks.get(playerId) === card) this.open(card, playerId);
         else this.marks.set(playerId, card);
         return CHANGED;
       }
@@ -139,8 +139,9 @@ export class SpiesGame implements Game {
     return NO_CHANGE;
   }
 
-  private open(card: number) {
+  private open(card: number, by: string) {
     this.revealed[card] = true;
+    this.log.at(-1)?.picks.push({ card, by, color: this.key[card] });
     for (const [id, c] of this.marks) if (c === card) this.marks.delete(id);
     const color = this.key[card];
     if (color === "assassin") return this.finish(other(this.turn), "assassin");

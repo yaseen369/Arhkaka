@@ -66,12 +66,16 @@ export async function run() {
   }
 
   // The holder's phone locks: the bomb moves on, and they keep their lives.
+  // (Watch from a phone that stays connected: the holder may be the host.)
   const dropper = by(game(host).turn);
+  const watch = all.find((p) => p !== dropper);
   dropper.close();
-  await waitFor(() => game(host).turn !== dropper.id, "bomb passed on");
-  check(game(host).turn !== dropper.id && game(host).lives[dropper.id] === 2, "an offline holder passes the bomb without losing a life");
-  host.send({ type: "lobby" });
-  await waitFor(() => host.state.game === null, "back to lobby");
+  await waitFor(() => game(watch).turn !== dropper.id, "bomb passed on");
+  check(game(watch).turn !== dropper.id && game(watch).lives[dropper.id] === 2, "an offline holder passes the bomb without losing a life");
+  await waitFor(() => watch.state.hostId !== dropper.id, "a host is connected");
+  const newHost = all.find((p) => p.id === watch.state.hostId);
+  newHost.send({ type: "lobby" });
+  await waitFor(() => watch.state.game === null, "back to lobby");
   closeAll(all);
 
   // ---------------------------------------------------------------

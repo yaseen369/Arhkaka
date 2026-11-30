@@ -62,7 +62,12 @@ export async function makeRoom(names, { lang = "en", prefix = "p" } = {}) {
   const room = newRoomCode();
   const host = connect(`${prefix}-0`, names[0], { create: true, room, lang });
   await waitFor(() => host.state, "host joined");
-  const others = names.slice(1).map((n, i) => connect(`${prefix}-${i + 1}`, n, { room }));
+  // One at a time, so the room's player order is the order of `names`.
+  const others = [];
+  for (const [i, n] of names.slice(1).entries()) {
+    others.push(connect(`${prefix}-${i + 1}`, n, { room }));
+    await waitFor(() => host.state?.players.length === i + 2, `${n} joined`);
+  }
   const all = [host, ...others];
   await waitFor(() => all.every((p) => p.state?.players.length === names.length), `${names.length} players joined`);
   return { room, host, others, all };

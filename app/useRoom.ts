@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import PartySocket from "partysocket";
 import type { ClientMsg, ErrorCode, Lang, RoomView, ServerMsg } from "../shared/types";
+import { currentToken } from "./account";
 
 // ---- Small, safe wrappers around localStorage (it can be blocked) ----
 export function load(key: string): string | null {
@@ -60,6 +61,7 @@ export interface Session {
   name: string;
   lang: Lang;
   create: boolean;
+  avatar?: string; // Google picture when signed in
 }
 
 export type Status = "connecting" | "open" | "reconnecting";
@@ -89,11 +91,20 @@ export function useRoom(session: Session | null, onError: (code: ErrorCode) => v
     });
     socketRef.current = socket;
 
-    socket.addEventListener("open", () => {
+    socket.addEventListener("open", async () => {
       setStatus("open");
       const s = sessionRef.current;
       if (!s) return;
-      const join: ClientMsg = { type: "join", name: s.name, lang: s.lang, create: s.create };
+      // Signed-in players send their login so the room can save their results.
+      const token = await currentToken().catch(() => null);
+      const join: ClientMsg = {
+        type: "join",
+        name: s.name,
+        lang: s.lang,
+        create: s.create,
+        ...(token ? { token } : {}),
+        ...(s.avatar ? { avatar: s.avatar } : {}),
+      };
       socket.send(JSON.stringify(join));
     });
     socket.addEventListener("close", () => setStatus("reconnecting"));

@@ -2,9 +2,11 @@
  * Pieces every game screen uses: the header with round and timer, the row of
  * players, the scoreboard and the host's "next round" bar.
  */
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { ClientMsg, GameAction, Points, PublicPlayer, RoomView, ServerMsg, TeamId, TeamPoints } from "../shared/types";
 import { Avatar, Countdown } from "./components";
+import { GameMark } from "./gameMarks";
+import { HowToSheet } from "./HowToPlay";
 import { useT, type StringKey } from "./i18n";
 
 export interface GameProps {
@@ -49,11 +51,21 @@ export function GameHeader({
   const { t } = useT();
   const isHost = state.you === state.hostId;
   const playing = state.game && !("results" in state.game && state.game.results);
+  const id = state.game?.id ?? "imposter";
+  const [how, setHow] = useState(false);
+  // Each game has its own colours (see "Each game's own look" in styles.css).
+  useEffect(() => {
+    document.documentElement.dataset.game = id;
+    return () => {
+      delete document.documentElement.dataset.game;
+    };
+  }, [id]);
   return (
     <header className="game-head">
       <div className="game-head-row">
+        <GameMark id={id} />
         <span className="game-round">
-          <span className="game-name">{t(`game_${state.game?.id ?? "imposter"}` as StringKey)}</span>
+          <span className="game-name">{t(`game_${id}` as StringKey)}</span>
           {t("roundN", { n: round })}
           {isHost && playing && (
             <button type="button" className="btn-link end-game" onClick={() => send({ type: "lobby" })}>
@@ -61,8 +73,14 @@ export function GameHeader({
             </button>
           )}
         </span>
-        <span className="game-category">{label}</span>
+        <span className="game-head-end">
+          <span className="game-category">{label}</span>
+          <button type="button" className="how-button" onClick={() => setHow(true)} aria-label={t("howButton")}>
+            ?<span className="how-button-text">{t("howButton")}</span>
+          </button>
+        </span>
       </div>
+      {how && <HowToSheet id={id} onClose={() => setHow(false)} />}
       {extra}
       <Countdown deadline={deadline} offset={clockOffset} />
     </header>

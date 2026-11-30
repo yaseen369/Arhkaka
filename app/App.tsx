@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ErrorCode, Lang } from "../shared/types";
 import { Confetti } from "./Confetti";
+import { AccountSheet } from "./AccountSheet";
+import { useAccount, useInvites } from "./account";
+import { Avatar } from "./components";
 import { ContactSheet } from "./ContactSheet";
+import { VoiceButtons } from "./VoiceChat";
+import { useVoice } from "./voice";
 import { setMuted, sfx, unlockAudio, useMuted } from "./fx";
 import { useGameFx } from "./useGameFx";
 import { Toast } from "./components";
@@ -55,6 +60,10 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [linkCode, setLinkCode] = useState(roomFromUrl);
   const [contactOpen, setContactOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const closeAccount = useCallback(() => setAccountOpen(false), []);
+  const account = useAccount();
+  const { invites, dismiss: dismissInvite } = useInvites(account.user?.id ?? null);
   const closeContact = useCallback(() => setContactOpen(false), []);
   const t = useMemo(() => makeT(lang), [lang]);
 
@@ -87,6 +96,7 @@ export function App() {
   );
 
   const { state, status, clockOffset, send, listen } = useRoom(session, onError);
+  const voice = useVoice(session ? state : null, send, listen);
   const muted = useMuted();
   useGameFx(session ? state : null);
 
@@ -121,7 +131,21 @@ export function App() {
   const start = (name: string, code: string, create: boolean) => {
     save("sahra.name", name);
     setHomeError(null);
-    setSession({ name, code, lang, create });
+    setSession({ name, code, lang, create, avatar: account.avatar });
+  };
+
+  /** Accept a friend's invite: leave the current room (if any) and join theirs. */
+  const joinInvite = (code: string, id: number) => {
+    void dismissInvite(id);
+    const name = session?.name || account.profile?.name || load("sahra.name") || "";
+    saveSeat(null);
+    setUrlRoom(code);
+    setLinkCode(code);
+    if (!name) {
+      setSession(null); // ask for a name first, with the code filled in
+      return;
+    }
+    start(name, code, false);
   };
 
   const leave = () => {
@@ -135,7 +159,8 @@ export function App() {
   if (!session) {
     screen = (
       <Home
-        initialName={load("sahra.name") ?? ""}
+        key={account.profile?.name ?? "home"}
+        initialName={load("sahra.name") ?? account.profile?.name ?? ""}
         initialCode={linkCode}
         error={homeError}
         onCreate={(name) => start(name, newRoomCode(), true)}
@@ -152,7 +177,7 @@ export function App() {
   } else if (state.game) {
     screen = <GameScreen state={state} send={send} clockOffset={clockOffset} listen={listen} />;
   } else {
-    screen = <Lobby state={state} send={send} />;
+    screen = <Lobby state={state} send={send} signedIn={!!account.user} />;
   }
 
   return (
@@ -160,13 +185,28 @@ export function App() {
       <div className="app">
         <nav className="topbar">
           {session ? (
-            <button type="button" className="btn-link" onClick={leave}>
-              {t("leave")}
-            </button>
+            <span className="topbar-start">
+              <button type="button" className="btn-link" onClick={leave}>
+                {t("leave")}
+              </button>
+              {state && <VoiceButtons state={state} voice={voice} />}
+            </span>
           ) : (
             <span />
           )}
           <span className="topbar-end">
+            {account.enabled && (
+              <button type="button" className="account-button" onClick={() => setAccountOpen(true)} aria-label={t("accTitle")} title={t("accTitle")}>
+                {account.profile ? (
+                  <Avatar player={{ id: account.profile.id, name: account.profile.name, avatar: account.avatar }} size={30} />
+                ) : (
+                  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                    <circle cx="12" cy="8" r="4" fill="currentColor" />
+                    <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" fill="currentColor" />
+                  </svg>
+                )}
+              </button>
+            )}
             <button
               type="button"
               className={`sound-toggle${muted ? " is-off" : ""}`}
@@ -205,6 +245,22 @@ export function App() {
         {screen}
         <Toast message={toast} onDone={() => setToast(null)} />
         {contactOpen && <ContactSheet state={session ? state : null} onClose={closeContact} />}
+        {accountOpen && <AccountSheet account={account} state={session ? state : null} onClose={closeAccount} />}
+        {invites
+          .filter((i) => i.room !== state?.code)
+          .slice(0, 1)
+          .map((i) => (
+            <div key={i.id} className="invite-banner" role="alert">
+              <Avatar player={{ id: i.from_user, name: i.name, avatar: i.avatar_url ?? undefined }} size={36} />
+              <p className="invite-text">{t("accInviteFrom", { name: i.name, code: i.room })}</p>
+              <button type="button" className="btn btn-primary btn-small" onClick={() => joinInvite(i.room, i.id)}>
+                {t("join")}
+              </button>
+              <button type="button" className="btn-link" aria-label={t("contactClose")} onClick={() => void dismissInvite(i.id)}>
+                ✕
+              </button>
+            </div>
+          ))}
         <Confetti />
       </div>
     </LangContext.Provider>

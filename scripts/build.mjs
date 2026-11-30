@@ -14,6 +14,8 @@ export const options = {
   outdir: "public/dist",
   bundle: true,
   format: "esm",
+  splitting: true, // code loaded on demand (the Supabase library) goes in its own file
+  chunkNames: "chunks/[name]-[hash]",
   target: "es2020",
   jsx: "automatic",
   minify: !watch,

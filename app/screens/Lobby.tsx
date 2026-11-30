@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { api } from "../account";
 import {
+  ESTATES_BOARDS,
   ESTATES_CASH,
   ESTATES_CASH_RANGE,
   ESTATES_ROUNDS,
@@ -18,11 +20,19 @@ import {
 } from "../../shared/types";
 import { Avatar, Segmented, nameOf } from "../components";
 import { GameMark } from "../gameMarks";
+import { HowToSheet } from "../HowToPlay";
 import { useT, type StringKey } from "../i18n";
 
-export function Lobby({ state, send }: { state: RoomView; send: (m: ClientMsg) => void }) {
+export function Lobby({ state, send, signedIn = false }: { state: RoomView; send: (m: ClientMsg) => void; signedIn?: boolean }) {
   const { t } = useT();
   const [copied, setCopied] = useState(false);
+  const [how, setHow] = useState(false);
+  const [friendNote, setFriendNote] = useState<Record<string, string>>({});
+  const me = state.players.find((p) => p.id === state.you);
+  const addFriend = async (userId: string) => {
+    const r = await api.requestFriend(userId);
+    setFriendNote((n) => ({ ...n, [userId]: t(`accFriend_${r ?? "error"}` as StringKey) }));
+  };
   const isHost = state.you === state.hostId;
   const online = state.players.filter((p) => p.connected).length;
   const { settings } = state;
@@ -77,6 +87,14 @@ export function Lobby({ state, send }: { state: RoomView; send: (m: ClientMsg) =
                 {!p.connected && <span className="tag">{t("offline")}</span>}
               </span>
               {p.score > 0 && <span className="player-score">{p.score}</span>}
+              {signedIn && p.userId && p.id !== state.you && p.userId !== me?.userId &&
+                (friendNote[p.userId] ? (
+                  <span className="tag">{friendNote[p.userId]}</span>
+                ) : (
+                  <button type="button" className="btn-link" onClick={() => void addFriend(p.userId!)}>
+                    {t("accAddFriend")}
+                  </button>
+                ))}
               {isHost && p.id !== state.you && (
                 <button type="button" className="btn-link" onClick={() => send({ type: "kick", target: p.id })}>
                   {t("remove")}
@@ -109,6 +127,14 @@ export function Lobby({ state, send }: { state: RoomView; send: (m: ClientMsg) =
           </div>
         ))}
       </section>
+
+      <button type="button" className="how-link" onClick={() => setHow(true)}>
+        <span className="how-link-q" aria-hidden="true">
+          ?
+        </span>
+        {t("howToGame", { game: t(`game_${settings.game}` as StringKey) })}
+      </button>
+      {how && <HowToSheet id={settings.game} onClose={() => setHow(false)} />}
 
       {isTeamGame(settings.game) && <TeamsPanel state={state} send={send} isHost={isHost} />}
 
@@ -265,7 +291,7 @@ function GameSettings({
   }
 }
 
-/** Sudan Estates has the most options: length, winning worth, money, speed, jackpot. */
+/** Sudan Estates has the most options: board size, length, winning net worth, money, speed. */
 function EstatesSettings({
   settings,
   disabled,
@@ -293,6 +319,17 @@ function EstatesSettings({
   return (
     <>
       <div className="setting">
+        <p className="setting-label">{t("estBoardLabel")}</p>
+        <Segmented
+          label={t("estBoardLabel")}
+          value={settings.estatesBoard}
+          disabled={disabled}
+          onChange={(v) => set({ estatesBoard: v })}
+          options={ESTATES_BOARDS.map((n) => ({ value: n, label: String(n) }))}
+        />
+        <p className="setting-hint">{t("estBoardHint")}</p>
+      </div>
+      <div className="setting">
         <p className="setting-label">{t("estRoundsLabel")}</p>
         <Segmented
           label={t("estRoundsLabel")}
@@ -310,9 +347,11 @@ function EstatesSettings({
           value={settings.estatesTarget}
           disabled={disabled}
           onChange={(v) => set({ estatesTarget: v })}
-          options={ESTATES_TARGETS.map((n) => ({ value: n, label: n ? String(settings.estatesCash + n) : t("estTargetOff") }))}
+          options={ESTATES_TARGETS.map((n) => ({ value: n, label: n ? String(n) : t("estTargetOff") }))}
         />
-        <p className="setting-hint">{t("estTargetHint")}</p>
+        <p className="setting-hint">
+          {settings.estatesTarget > 0 && settings.estatesTarget <= settings.estatesCash ? t("estTargetTooLow") : t("estTargetHint")}
+        </p>
       </div>
       <div className="setting">
         <p className="setting-label">{t("estCashLabel")}</p>
@@ -364,20 +403,6 @@ function EstatesSettings({
           options={ESTATES_SPEEDS.map((v) => ({ value: v, label: t(`estSpeed_${v}` as StringKey) }))}
         />
         <p className="setting-hint">{t("estSpeedHint")}</p>
-      </div>
-      <div className="setting">
-        <p className="setting-label">{t("estPotLabel")}</p>
-        <Segmented
-          label={t("estPotLabel")}
-          value={settings.estatesPot ? 1 : 0}
-          disabled={disabled}
-          onChange={(v) => set({ estatesPot: v === 1 })}
-          options={[
-            { value: 0, label: t("estOff") },
-            { value: 1, label: t("estOn") },
-          ]}
-        />
-        <p className="setting-hint">{t("estPotHint")}</p>
       </div>
     </>
   );
