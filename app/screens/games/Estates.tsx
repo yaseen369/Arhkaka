@@ -572,6 +572,8 @@ function Stage({
       ) : g.die ? (
         <RollingDie n={g.die} rollSeq={lastRoll} />
       ) : null}
+      {/* Turns pass on by themselves, so say what just happened before whose turn it is. */}
+      {g.phase === "roll" && say && <p className="est-bubble is-small is-news">{say}</p>}
       {prompt && <p className={`est-bubble${canRoll ? " is-go" : ""}`}>{prompt}</p>}
     </div>
   );
@@ -721,7 +723,7 @@ function MyPlaces({
   const { t, lang } = useT();
   const mine = g.owners.flatMap((o, i) => (o === you ? [i] : []));
   const me = g.players[you];
-  const myMoment = g.turn === you && (g.phase === "roll" || g.phase === "end");
+  const myMoment = g.turn === you && g.phase === "roll";
   const inDebt = g.phase === "debt" && g.debtor === you;
   const onTable = (i: number) => !!g.court && (g.court.give === i || Object.values(g.court.offers).includes(i));
   return (
@@ -1050,23 +1052,6 @@ function ActionBar({
     );
   }
 
-  if (g.phase === "end") {
-    const again = g.rollAgain && !me.jail;
-    return (
-      <footer className="action-bar">
-        <button
-          type="button"
-          className="btn btn-primary btn-big"
-          onClick={() => {
-            onAct({ type: "endturn" });
-            if (again) onAct({ type: "roll" });
-          }}
-        >
-          {again ? t("estRollAgain") : t("estEndTurn")}
-        </button>
-      </footer>
-    );
-  }
   return null;
 }
 

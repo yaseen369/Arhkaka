@@ -461,7 +461,7 @@ export interface FeudView {
 // Sudan Estates (property-trading board game)
 // ===================================================================
 
-export type EstatesPhase = "roll" | "buy" | "court" | "end" | "debt" | "results";
+export type EstatesPhase = "roll" | "buy" | "court" | "debt" | "results";
 
 /**
  * The Court (المحكمة): the only place to trade. The player who lands there
@@ -732,7 +732,6 @@ export const TIMERS = {
   // Sudan Estates
   estRoll: 30,
   estBuy: 30,
-  estEnd: 25, // time to build or sell before the turn passes on
   estDebt: 60,
   estCourt: 35, // each step at The Court
   estOffline: 2, // a player who left plays their turn automatically, quickly

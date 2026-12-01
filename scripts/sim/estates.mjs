@@ -45,23 +45,19 @@ function botStep(bot) {
   }
   if (g.turn !== bot.id) return false;
   if (g.phase === "roll") {
-    if (me.jail) bot.act(me.cash > 400 ? { type: "jailpay" } : { type: "jailwait" });
-    else bot.act({ type: "roll" });
-    return true;
-  }
-  if (g.phase === "buy") {
-    bot.act({ type: me.cash > 300 ? "buy" : "nobuy" });
-    return true;
-  }
-  if (g.phase === "end") {
-    // Build where allowed (the server enforces the rules; we just try).
+    // Build at the start of the turn (the server enforces the rules; we just try), then roll.
     for (const sq of GROUPS) {
       if (sq.every((i) => g.owners[i] === bot.id) && me.cash > 500) {
         bot.act({ type: "build", square: sq[0] });
         break;
       }
     }
-    bot.act({ type: "endturn" });
+    if (me.jail) bot.act(me.cash > 400 ? { type: "jailpay" } : { type: "jailwait" });
+    else bot.act({ type: "roll" });
+    return true;
+  }
+  if (g.phase === "buy") {
+    bot.act({ type: me.cash > 300 ? "buy" : "nobuy" });
     return true;
   }
   return false;
@@ -144,7 +140,7 @@ export async function run() {
   someone.act({ type: "build", square: sq });
   await sleep(150);
   if (!ownsWholeGroup) check(game(host).buildings[sq] === 0, "no building without the whole colour set");
-  if (game(host).turn === someone.id && ["roll", "end"].includes(game(host).phase)) {
+  if (game(host).turn === someone.id && game(host).phase === "roll") {
     const cash0 = game(host).players[someone.id].cash;
     someone.act({ type: "sellplace", square: sq });
     await waitFor(() => game(host).owners[sq] === null, "sold back to the bank");

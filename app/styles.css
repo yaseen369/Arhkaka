@@ -4271,6 +4271,11 @@ body::before {
   padding: 5px 10px;
 }
 
+.est-bubble.is-news {
+  background: rgba(255, 255, 255, 0.75);
+  font-weight: 600;
+}
+
 .est-bubble.is-go {
   background: var(--lantern);
   color: var(--lantern-ink);

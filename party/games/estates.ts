@@ -5,7 +5,8 @@
  * 30 or 35 (for bigger groups).
  *
  * A turn:
- *   roll  -> the player rolls one die and moves. A 6 rolls again.
+ *   roll  -> the player can build or sell, then rolls one die and moves.
+ *            A 6 rolls again.
  *            Passing Start pays the Start money.
  *            At the police station: pay 150 and roll, or stay (3 turns in all).
  *   buy   -> landed on a place nobody owns: buy it or leave it.
@@ -14,13 +15,12 @@
  *            The player picks a place to trade (or skips), everyone else
  *            offers one of theirs (or passes), the player picks an offer (or
  *            skips). Both traders get 100 from the bank.
- *   end   -> the player can build or sell, then ends the turn.
  *   debt  -> someone's cash fell below −500: they sell places until it's back
  *            above, or go bankrupt.
  *
  * Rent: the place's rent; double for a whole colour set with no buildings;
  * more with 1–3 buildings (build only on a whole colour set, on your own
- * turn). Stations: 35 × the number of stations the owner has.
+ * turn before rolling). The turn ends by itself once the move is done. Stations: 35 × the number of stations the owner has.
  *
  * Money: cash may go negative. A player is out (bankrupt) when their net
  * worth reaches 0, or when their cash is below −500 and selling can't fix it.
@@ -196,9 +196,7 @@ export class EstatesGame implements Game {
           ? TIMERS.estBuy
           : this.phase === "debt"
             ? TIMERS.estDebt
-            : this.phase === "court"
-              ? TIMERS.estCourt
-              : TIMERS.estEnd;
+            : TIMERS.estCourt;
     const factor = this.ctx.isConnected(who) ? this.opts.speed : 1;
     this.deadline = this.ctx.now() + Math.round(seconds * factor * 1000);
   }
@@ -263,11 +261,6 @@ export class EstatesGame implements Game {
         this.settle();
         return CHANGED;
 
-      case "endturn":
-        if (!myTurn || this.phase !== "end") return NO_CHANGE;
-        this.endTurn();
-        return CHANGED;
-
       case "build":
         return this.build(id, action.square) ? CHANGED : NO_CHANGE;
 
@@ -317,7 +310,7 @@ export class EstatesGame implements Game {
     this.nextTurn();
   }
 
-  /** After a move or card: wait for a buy decision, a player in debt, The Court, or let the player finish the turn. */
+  /** After a move or card: wait for a buy decision, a player in debt or The Court; otherwise the turn ends by itself (or the player rolls again after a 6). */
   private settle() {
     if (this.finished) return;
     if (this.broke.length) {
@@ -336,7 +329,7 @@ export class EstatesGame implements Game {
       this.phase = "court";
       return;
     }
-    this.phase = "end";
+    this.endTurn();
   }
 
   private move(steps: number) {
@@ -546,7 +539,7 @@ export class EstatesGame implements Game {
   /** Building and selling happen on your own turn (and selling also while you're in debt). */
   private myMoment(id: string, selling: boolean): boolean {
     if (selling && this.phase === "debt") return this.broke[0] === id;
-    return id === this.turn && (this.phase === "roll" || this.phase === "end");
+    return id === this.turn && this.phase === "roll";
   }
 
   private build(id: string, sq: unknown): boolean {
@@ -676,10 +669,10 @@ export class EstatesGame implements Game {
 
   // ---------- Turns and the end ----------
 
+  /** The move is done: roll again after a 6, otherwise the next player's turn. (There's no "End turn" button: the user asked for it to go.) */
   private endTurn() {
     if (this.rollAgain && !this.p[this.turn].jail && !this.p[this.turn].out) {
-      this.rollAgain = false;
-      this.phase = "roll";
+      this.phase = "roll"; // rollAgain stays true so the phones say "roll again"
       return;
     }
     this.nextTurn();
@@ -747,9 +740,6 @@ export class EstatesGame implements Game {
       case "buy":
         this.pending = null;
         this.settle();
-        break;
-      case "end":
-        this.endTurn();
         break;
       case "court": {
         const c = this.court;
