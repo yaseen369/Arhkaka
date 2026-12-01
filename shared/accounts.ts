@@ -12,8 +12,8 @@
  * Cloudflare secret: npx wrangler secret put SUPABASE_SECRET_KEY
  */
 export const SUPABASE = {
-  url: "",
-  publishableKey: "",
+  url: "https://zjjdmsgpljsgfvqlqdqj.supabase.co",
+  publishableKey: "sb_publishable_eqY5XW_tJDDo9ZQSMnZ__Q_uhxrOcJP",
 };
 
 export const accountsEnabled = () => !!(SUPABASE.url && SUPABASE.publishableKey);

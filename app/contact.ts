@@ -8,5 +8,5 @@
  */
 export const CONTACT = {
   email: "yassin.freelance.eng@gmail.com",
-  whatsapp: "",
+  whatsapp: "905488665458",
 };

@@ -3105,6 +3105,8 @@ input[aria-invalid="true"] {
 }
 
 .btn-whatsapp {
+  justify-content: center;
+  text-align: center;
   background: #25d366;
   color: #08331a;
   box-shadow: 0 4px 0 #1a9e4b;
