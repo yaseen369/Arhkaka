@@ -3995,12 +3995,12 @@ body::before {
   color: #ff5a6e;
 }
 
-/* The board: 8 squares wide and 8 to 16 tall (by how many places it has), the action in the middle.
-   On the taller boards the rows are a little shorter so the board fits better on a phone. */
+/* The board: always square, like Bankroll's: 8 × 8 squares for 20 cities, up to
+   14 × 14 for 35; the action in the middle. --cell is the size of one square. */
 .est-board {
   --rows: 8;
   --cols: 8;
-  --row-h: 1;
+  --cell: calc((100cqi - 6px) / var(--cols));
   position: relative;
   container-type: inline-size;
   display: grid;
@@ -4008,7 +4008,9 @@ body::before {
   grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
   gap: 2px;
   width: 100%;
-  aspect-ratio: var(--cols) / calc(var(--rows) * var(--row-h));
+  aspect-ratio: 1;
+  /* Stay square even if a name is taller than its square (it's clipped instead). */
+  min-height: 0;
   padding: 3px;
   border-radius: 10px;
   background: #e9edf7;
@@ -4044,7 +4046,8 @@ body::before {
   width: 100%;
   font-weight: 800;
   /* Shrink just enough for the longest word to fit the square. */
-  font-size: clamp(6px, calc((100cqi - 26px) / 8 / (var(--chars) * var(--glyph-w, 0.74))), 10.5px);
+  /* As big as fits: the longest word across the square, and all lines under the price. */
+  font-size: clamp(5px, min(calc((var(--cell) - 3px) / (var(--chars) * var(--glyph-w, 0.74))), calc(var(--cell) * 0.55 / var(--lines, 1))), 10.5px);
   line-height: 1.05;
   text-align: center;
   text-transform: uppercase;
@@ -4060,10 +4063,17 @@ body::before {
   text-shadow: none;
 }
 
+/* On the biggest boards the squares are small: English names in normal letters (narrower than capitals). */
+.est-board.size-30 .sq-name:not(:lang(ar)),
+.est-board.size-35 .sq-name:not(:lang(ar)) {
+  --glyph-w: 0.68;
+  text-transform: none;
+}
+
 /* Arabic letters join up and take less room than capital Latin letters. */
 :lang(ar) .sq-name {
   --glyph-w: 0.5;
-  font-size: clamp(7px, calc((100cqi - 26px) / 8 / (var(--chars) * var(--glyph-w))), 12px);
+  font-size: clamp(5.5px, min(calc((var(--cell) - 3px) / (var(--chars) * var(--glyph-w))), calc(var(--cell) * 0.6 / var(--lines, 1))), 12px);
 }
 
 /* Price (for sale) or rent (owned, in the owner's colour) along the top. */
@@ -4076,7 +4086,7 @@ body::before {
   border-radius: 4px;
   font-family: var(--display);
   font-weight: 800;
-  font-size: clamp(7px, 2.4cqi, 11px);
+  font-size: clamp(6px, calc(var(--cell) * 0.24), 11px);
   line-height: 1.35;
   white-space: nowrap;
   color: #fff;
@@ -4117,7 +4127,7 @@ body::before {
 
 /* Leave room for the price along the top. */
 .sq:has(.sq-tag) {
-  padding-top: 15px;
+  padding-top: calc(var(--cell) * 0.33);
 }
 
 .sq.is-corner {
@@ -4202,12 +4212,7 @@ body::before {
 }
 
 /* The middle of the board. */
-.est-board:not(.size-20) {
-  --row-h: 0.84;
-}
-
-/* On the tall boards the die and what's happening stay in view while you scroll. */
-.est-board:not(.size-20) .est-center {
+.est-center {
   align-items: flex-start;
   overflow: clip;
 }
@@ -4372,11 +4377,12 @@ body::before {
 }
 
 .piece-body {
+  --size: clamp(9px, calc(var(--cell) * 0.32), 14px);
   position: absolute;
-  left: -7px;
-  top: -7px;
-  width: 14px;
-  height: 14px;
+  left: calc(var(--size) / -2);
+  top: calc(var(--size) / -2);
+  width: var(--size);
+  height: var(--size);
   border-radius: 50%;
   box-shadow:
     0 0 0 2px #fff,
@@ -4384,10 +4390,7 @@ body::before {
 }
 
 .piece.is-turn .piece-body {
-  left: -9px;
-  top: -9px;
-  width: 18px;
-  height: 18px;
+  --size: clamp(12px, calc(var(--cell) * 0.4), 18px);
   box-shadow:
     0 0 0 2.5px #fff,
     0 0 0 4.5px #1f1a3d,

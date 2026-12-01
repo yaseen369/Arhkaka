@@ -314,9 +314,9 @@ export function EstatesScreen({ state, send, clockOffset }: GameProps) {
                   {owner ? rentNow(g, i) : priceOf(i)}
                 </span>
               )}
-              {corner && <CornerGlyph kind={sq.kind} />}
+              {(corner || sq.kind === "luck") && <CornerGlyph kind={sq.kind} />}
               {sq.kind === "station" && <StationGlyph icon={sq.icon} />}
-              <span className="sq-name" style={{ "--chars": longestPart(label) } as CSSProperties}>
+              <span className="sq-name" style={{ "--chars": longestPart(label), "--lines": label.split(/[\s\u00ad]+/).length > 1 ? 2 : 1 } as CSSProperties}>
                 {label}
               </span>
               <Buildings n={g.buildings[i]} />
@@ -331,7 +331,7 @@ export function EstatesScreen({ state, send, clockOffset }: GameProps) {
             const [row, col] = cellOf(sq);
             const together = pieces.filter((x) => (hops.at[x] ?? g.players[x].pos) === sq);
             const k = together.indexOf(id);
-            const spread = together.length > 1 ? 6 : 0;
+            const spread = together.length > 1 ? (B.cols > 10 ? 4 : 6) : 0;
             return (
               <span
                 key={id}

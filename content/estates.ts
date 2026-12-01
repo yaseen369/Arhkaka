@@ -103,67 +103,65 @@ export type BoardSize = (typeof BOARD_SIZES)[number];
 export const DEFAULT_BOARD: BoardSize = 25;
 
 /**
- * Each board: 8 squares wide (so names stay readable on a phone) and as tall
- * as it needs. Sides go clockwise from Start (bottom-left): left (going up),
- * top, right (going down), bottom (going left). `groups` are the colour
- * groups along a side, in order. A group of 3 always has a station inside it
- * (city, station, city, city), so three cities of one colour are never side
- * by side (the user's rule); a pair is two cities next to each other.
- * `luck` adds Luck squares to the side (one at the start and one at the end).
+ * Every board is square, like Bankroll's, with equal squares: 20 cities on
+ * 8 × 8, 25 on 10 × 10, 30 on 12 × 12, 35 on 14 × 14. Sides go clockwise from
+ * Start (bottom-left): left (going up), top, right (going down), bottom
+ * (going left). Each side is a list of colour groups (2 or 3 cities) and
+ * Luck squares ("L"). A group of 3 always has a station inside it (city,
+ * station, city, city), so three cities of one colour are never side by side
+ * (the user's rule); a pair is two cities next to each other. Luck squares
+ * are never next to each other or to the Luck corner.
  *
- * The bottom row, read left to right from Start, is always: Al-Zakyab,
- * Shambat, Khartoum, Airport, Bahri, Omdurman (the user's layout). Going
- * round the board that's Omdurman, Bahri, Airport, Khartoum, Shambat,
- * Al-Zakyab, so the capital is the second most expensive group and Al-Zakyab
- * and Shambat are the finest.
+ * The bottom row always holds the capital and the two finest places, next to
+ * Start: read left to right, Al-Zakyab, Shambat, Khartoum, Airport, Bahri,
+ * Omdurman (the user's layout); on bigger boards more cities follow them.
  */
-interface Side {
-  groups: number[];
-  luck?: 1 | 2;
-}
+type SideItem = 2 | 3 | "L";
 interface Layout {
-  side: number; // squares between two corners on the left and right sides (top and bottom always have 6)
-  sides: [Side, Side, Side, Side];
+  side: number; // squares between two corners
+  sides: [SideItem[], SideItem[], SideItem[], SideItem[]];
   places: PlaceKey[];
 }
 
-/** The bottom row, in the order of play: the capital (with the Airport inside), then the two finest places. */
+/** The end of the bottom row, in the order of play: the capital (with the Airport inside), then the two finest places. */
 const CAPITAL: PlaceKey[] = ["omdurman", "bahri", "khartoum", "shambat", "zakyab"];
-const BOTTOM: Side = { groups: [3, 2] };
 
 const LAYOUTS: Record<BoardSize, Layout> = {
   20: {
     side: 6,
-    sides: [{ groups: [2, 3] }, { groups: [2, 3] }, { groups: [2, 3] }, BOTTOM],
+    sides: [[2, 3], [2, 3], [2, 3], [3, 2]],
     places: ["halfa", "dongola", "karima", "bajrawiya", "atbara", "shendi", "damer", "portsudan", "kassala", "gedaref", "madani", "sennar", "obeid", "fasher", "nyala", ...CAPITAL],
   },
   25: {
-    side: 10,
-    sides: [{ groups: [3, 3, 2] }, { groups: [2, 3] }, { groups: [2, 2, 3], luck: 2 }, BOTTOM],
+    side: 8,
+    sides: [[3, 3], [3, 2, 2], ["L", 3, 2, "L"], [2, 3, 2]],
     places: [
-      ...(["halfa", "dongola", "kerma", "karima", "abuhamad", "atbara", "bajrawiya", "shendi"] as const),
-      ...(["suakin", "portsudan", "kassala", "newhalfa", "gedaref"] as const),
-      ...(["madani", "sennar", "kosti", "kadugli", "obeid", "fasher", "nyala"] as const),
+      ...(["halfa", "dongola", "kerma", "karima", "abuhamad", "atbara"] as const),
+      ...(["bajrawiya", "shendi", "suakin", "portsudan", "kassala", "newhalfa", "gedaref"] as const),
+      ...(["madani", "sennar", "kosti", "kadugli", "obeid"] as const),
+      ...(["fasher", "nyala"] as const),
       ...CAPITAL,
     ],
   },
   30: {
-    side: 12,
-    sides: [{ groups: [3, 3, 2, 2] }, { groups: [2, 3] }, { groups: [3, 3, 2, 2] }, BOTTOM],
+    side: 10,
+    sides: [[3, 3, 2], [2, "L", 3, "L", 2], ["L", 3, 2, 2, "L"], [3, 3, 2]],
     places: [
-      ...(["halfa", "dongola", "kerma", "karima", "abuhamad", "berber", "atbara", "damer", "bajrawiya", "shendi"] as const),
-      ...(["suakin", "portsudan", "kassala", "newhalfa", "gedaref"] as const),
-      ...(["damazin", "singa", "sennar", "madani", "kosti", "dueim", "obeid", "nahud", "fasher", "nyala"] as const),
+      ...(["halfa", "dongola", "kerma", "karima", "abuhamad", "berber", "atbara", "damer"] as const),
+      ...(["bajrawiya", "shendi", "suakin", "portsudan", "kassala", "newhalfa", "gedaref"] as const),
+      ...(["damazin", "singa", "sennar", "madani", "kosti", "dueim", "obeid"] as const),
+      ...(["nahud", "fasher", "nyala"] as const),
       ...CAPITAL,
     ],
   },
   35: {
-    side: 16,
-    sides: [{ groups: [3, 3, 3, 2, 2] }, { groups: [2, 3] }, { groups: [3, 3, 2, 2, 2], luck: 2 }, BOTTOM],
+    side: 12,
+    sides: [[3, "L", 3, "L", 2], [2, "L", 3, 3, "L"], ["L", 3, 2, 2, 2, "L"], [2, 3, 3, 2]],
     places: [
-      ...(["halfa", "dongola", "kerma", "karima", "abuhamad", "berber", "atbara", "damer", "bajrawiya", "shendi", "tokar", "suakin", "portsudan"] as const),
-      ...(["kassala", "newhalfa", "gedaref", "damazin", "singa"] as const),
-      ...(["sennar", "madani", "managil", "kosti", "dueim", "kadugli", "nahud", "obeid", "geneina", "zalingei", "fasher", "nyala"] as const),
+      ...(["halfa", "dongola", "kerma", "karima", "abuhamad", "berber", "atbara", "damer"] as const),
+      ...(["bajrawiya", "shendi", "tokar", "suakin", "portsudan", "kassala", "newhalfa", "gedaref"] as const),
+      ...(["damazin", "singa", "sennar", "madani", "managil", "kosti", "dueim", "kadugli", "nahud"] as const),
+      ...(["obeid", "geneina", "zalingei", "fasher", "nyala"] as const),
       ...CAPITAL,
     ],
   },
@@ -175,7 +173,7 @@ const round10 = (n: number) => Math.round(n / 10) * 10;
 export class Board {
   readonly squares: EstateSquare[] = [];
   readonly rows: number;
-  readonly cols = 8;
+  readonly cols: number;
   readonly side: number;
   readonly jail: number;
   readonly court: number;
@@ -188,11 +186,11 @@ export class Board {
 
   constructor(readonly size: BoardSize) {
     const layout = LAYOUTS[size];
-    const top = this.cols - 2;
+    const top = layout.side;
     this.side = layout.side;
-    this.rows = layout.side + 2;
+    this.rows = this.cols = layout.side + 2;
     const sideLength = [layout.side, top, layout.side, top];
-    const allGroups = layout.sides.flatMap((s) => s.groups);
+    const allGroups = layout.sides.flat().filter((x): x is 2 | 3 => x !== "L");
     this.groupCount = allGroups.length;
     this.places = layout.places.length;
     if (allGroups.reduce((a, b) => a + b, 0) !== layout.places.length) throw new Error(`board ${size}: groups don't match places`);
@@ -215,7 +213,11 @@ export class Board {
     layout.sides.forEach((side, s) => {
       this.squares.push(corners[s]);
       const row: EstateSquare[] = [];
-      for (const n of side.groups) {
+      for (const n of side) {
+        if (n === "L") {
+          row.push({ kind: "luck" });
+          continue;
+        }
         const cities: EstateSquare[] = [];
         for (let k = 0; k < n; k++) {
           const key = layout.places[next++];
@@ -233,10 +235,6 @@ export class Board {
         row.push(...cities);
         group++;
       }
-      if (side.luck === 2) {
-        row.unshift({ kind: "luck" });
-        row.push({ kind: "luck" });
-      } else if (side.luck === 1) row.push({ kind: "luck" });
       if (row.length !== sideLength[s]) throw new Error(`board ${size}: side ${s} has ${row.length} squares, not ${sideLength[s]}`);
       this.squares.push(...row);
     });

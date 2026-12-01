@@ -91,7 +91,7 @@ export async function run() {
   // A game with no round limit: the host finishes it; nobody else can.
   await startGame(host, all, "estates", { estatesRounds: 0 });
   check(game(host).laps === 0 && game(host).target === 7000, "no limit and the winning net worth reach the phones");
-  check(game(host).board === 35 && game(host).owners.length === 48, "the 35-city board (48 squares) reaches the phones");
+  check(game(host).board === 35 && game(host).owners.length === 52, "the 35-city board (52 squares) reaches the phones");
   check(game(host).order.every((id, i) => game(host).players[id].cash === 2750 + 25 * i), "everyone starts with the chosen money (+25 for each later seat)");
   others[0].act({ type: "finishnow" });
   await waitFor(() => others[0].errors.includes("not_host"), "only the host can finish");
