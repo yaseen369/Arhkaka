@@ -255,7 +255,7 @@ export function App() {
             {account.enabled && (
               <button
                 type="button"
-                className={`account-button${account.profile ? "" : " is-signed-out"}`}
+                className={`account-button${account.profile || session ? "" : " is-signed-out"}`}
                 onClick={() => setAccountOpen(true)}
                 aria-label={account.profile ? t("accTitle") : t("homeSignIn")}
                 title={account.profile ? t("accTitle") : t("homeSignIn")}
@@ -268,7 +268,7 @@ export function App() {
                     <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" fill="currentColor" />
                   </svg>
                 )}
-                {!account.profile && <span className="account-label">{t("homeSignIn")}</span>}
+                {!account.profile && !session && <span className="account-label">{t("homeSignIn")}</span>}
               </button>
             )}
             <button

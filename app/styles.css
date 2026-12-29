@@ -6305,3 +6305,7 @@ html:not([data-game]) .lobby .action-bar {
   vertical-align: middle;
   opacity: 0.85;
 }
+
+.topbar .btn-link {
+  white-space: nowrap;
+}
