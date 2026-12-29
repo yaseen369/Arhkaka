@@ -11,7 +11,7 @@ import { Welcome } from "./screens/Welcome";
 import { ThemeSheet } from "./ThemeSheet";
 import { ReactionButton, ReactionLayer } from "./Reactions";
 import { loadTheme } from "./theme";
-import { VoiceButtons } from "./VoiceChat";
+import { VoiceBar } from "./VoiceChat";
 import { useVoice } from "./voice";
 import { setMuted, sfx, unlockAudio, useMuted } from "./fx";
 import { useGameFx } from "./useGameFx";
@@ -228,7 +228,6 @@ export function App() {
               <button type="button" className="btn-link" onClick={leave}>
                 {t("leave")}
               </button>
-              {state && <VoiceButtons state={state} voice={voice} />}
               {state && <ReactionButton send={send} />}
             </span>
           ) : (
@@ -236,7 +235,13 @@ export function App() {
           )}
           <span className="topbar-end">
             {account.enabled && (
-              <button type="button" className="account-button" onClick={() => setAccountOpen(true)} aria-label={t("accTitle")} title={t("accTitle")}>
+              <button
+                type="button"
+                className={`account-button${account.profile ? "" : " is-signed-out"}`}
+                onClick={() => setAccountOpen(true)}
+                aria-label={account.profile ? t("accTitle") : t("homeSignIn")}
+                title={account.profile ? t("accTitle") : t("homeSignIn")}
+              >
                 {account.profile ? (
                   <Avatar player={{ id: account.profile.id, name: account.profile.name, avatar: account.avatar }} size={30} />
                 ) : (
@@ -245,6 +250,7 @@ export function App() {
                     <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" fill="currentColor" />
                   </svg>
                 )}
+                {!account.profile && <span className="account-label">{t("homeSignIn")}</span>}
               </button>
             )}
             <button
@@ -290,6 +296,7 @@ export function App() {
             {t("connecting")}
           </p>
         )}
+        {session && state && <VoiceBar state={state} voice={voice} />}
         {screen}
         {session && state && <ReactionLayer state={state} listen={listen} />}
         <Toast message={toast} onDone={() => setToast(null)} />

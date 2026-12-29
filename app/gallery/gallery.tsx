@@ -25,6 +25,8 @@ import { AboutSheet } from "../AboutSheet";
 import { AccountSheet } from "../AccountSheet";
 import { GuestNudge, HomeFriends } from "../HomeFriends";
 import { ProfileSheet } from "../Profile";
+import { VoiceBar } from "../VoiceChat";
+import type { Voice } from "../voice";
 import { galleryData, type Account, type PresenceStatus } from "../account";
 import states from "../../scripts/gallery-states.json";
 
@@ -121,6 +123,29 @@ const fakeAccount = (lang: Lang): Account =>
     updateProfile: async () => true,
   }) as unknown as Account;
 
+/* A pretend voice chat for the voice bar: ~v0 not joined, ~v1 joined and talking, ~v2 joined and muted. */
+function fakeVoice(mode: string, state: RoomView): Voice {
+  const ids = state.players.map((p) => p.id);
+  const joined = mode === "1" || mode === "2";
+  return {
+    supported: true,
+    joined,
+    joining: false,
+    muted: mode === "2",
+    error: null,
+    speaking: new Set(joined ? [ids[1] ?? ids[0], ...(mode === "1" ? [state.you] : [])] : [ids[1] ?? ids[0]]),
+    silenced: new Set(),
+    links: {},
+    relay: true,
+    needsTap: false,
+    join: async () => {},
+    leave: () => {},
+    toggleMute: () => {},
+    toggleSilence: () => {},
+    retry: () => {},
+  } as unknown as Voice;
+}
+
 const NAMES: Record<Lang, string[]> = {
   en: ["Sara", "Omar", "Lina", "Yousif", "Huda", "Adam", "Reem", "Tariq", "Nour", "Malik"],
   ar: ["سارة", "عمر", "لينا", "يوسف", "هدى", "آدم", "ريم", "طارق", "نور", "مالك"],
@@ -133,7 +158,7 @@ function named(state: RoomView, lang: Lang): RoomView {
 }
 
 function One({ id }: { id: string }) {
-  const [key, ui, viewer, shell] = id.split("~");
+  const [key, ui, viewer, shell, vmode] = id.split("~");
   const lang = (ui === "ar" ? "ar" : "en") as Lang;
   const t = useMemo(() => makeT(lang), [lang]);
   useEffect(() => {
@@ -155,6 +180,12 @@ function One({ id }: { id: string }) {
     } as RoomView;
   };
   let screen;
+  let voiceState: RoomView | null = null;
+  if (vmode !== undefined && list) {
+    const st = named(list[Math.min(Number(viewer) || 0, list.length - 1)], lang);
+    const ids = st.players.map((p) => p.id);
+    voiceState = { ...st, voice: ids.slice(0, Math.min(ids.length, vmode === "0" ? 2 : 3)).filter((x) => vmode !== "0" || x !== st.you).map((x, i) => ({ id: x, muted: vmode === "2" && x === st.you, away: false, i })) } as unknown as RoomView;
+  }
   if (key === "home") {
     screen = <Home initialName="" initialCode="" error={null} onCreate={noop} onJoin={noop} onContact={noop} />;
   } else if (key === "social|welcome" || key === "social|welcome-join") {
@@ -230,6 +261,7 @@ function One({ id }: { id: string }) {
             </button>
           </span>
         </nav>
+        {voiceState && <VoiceBar state={voiceState} voice={fakeVoice(vmode, voiceState)} />}
         {screen}
       </div>
     </LangContext.Provider>

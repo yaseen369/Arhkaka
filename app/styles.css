@@ -5915,3 +5915,256 @@ html[data-shell="neon"] .lock-toggle.is-locked {
   margin-top: 6px;
   color: var(--muted);
 }
+
+/* ---------------------------------------------------------------------------
+   Voice bar: always visible in a room, under the top bar
+   --------------------------------------------------------------------------- */
+.voice-bar {
+  position: sticky;
+  top: 6px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block: 6px 4px;
+  padding: 6px;
+  padding-inline-start: 4px;
+  border: 2px solid var(--rule);
+  border-radius: 18px;
+  background: var(--dusk);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+
+.voice-bar.is-in {
+  border-color: var(--mint);
+}
+
+.voice-bar.is-live {
+  border-color: var(--mint);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--mint) 22%, transparent),
+    0 6px 20px rgba(0, 0, 0, 0.12);
+}
+
+.voice-bar.has-trouble {
+  border-color: var(--rose);
+}
+
+.voice-bar-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.voice-bar-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mint) 18%, transparent);
+  color: var(--mint);
+}
+
+.voice-bar.is-in .voice-bar-icon {
+  background: var(--mint);
+  color: #fff;
+}
+
+.voice-bar-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.voice-bar-title {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: var(--step-0);
+}
+
+.voice-bar-sub {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voice-bar.has-trouble .voice-bar-sub {
+  color: var(--rose);
+  font-weight: 600;
+}
+
+.voice-bar-faces {
+  display: flex;
+  margin-inline-start: auto;
+  padding-inline-start: 6px;
+}
+
+.voice-face {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-inline-start: -8px;
+  border: 2px solid var(--dusk);
+  border-radius: 50%;
+  background: var(--dusk);
+  transition: box-shadow 120ms ease;
+}
+
+.voice-face.is-talking {
+  box-shadow: 0 0 0 3px var(--mint);
+  z-index: 1;
+}
+
+.voice-face.is-muted {
+  opacity: 0.55;
+}
+
+.voice-more {
+  background: var(--dusk-2);
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.voice-bar-join,
+.voice-bar-mic {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 13px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: var(--step-0);
+  cursor: pointer;
+}
+
+.voice-bar-join {
+  background: var(--mint);
+  color: #fff;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--mint) 60%, #000);
+}
+
+.voice-bar-join:disabled {
+  opacity: 0.6;
+}
+
+.voice-bar-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.voice-bar-mic {
+  background: var(--dusk-2);
+  color: var(--ink);
+}
+
+.voice-bar-mic.is-talking {
+  box-shadow: 0 0 0 3px var(--mint);
+}
+
+.voice-bar-mic.is-muted {
+  background: var(--rose);
+  color: #fff;
+}
+
+.voice-bar-leave {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--rule);
+  border-radius: 13px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.voice-bar.is-compact {
+  padding: 4px;
+  border-radius: 15px;
+}
+
+.voice-bar.is-compact .voice-bar-icon {
+  width: 34px;
+  height: 34px;
+}
+
+.voice-bar.is-compact :is(.voice-bar-join, .voice-bar-mic) {
+  min-height: 38px;
+  padding: 6px 12px;
+}
+
+.voice-bar.is-compact .voice-bar-leave {
+  width: 38px;
+  height: 38px;
+}
+
+@media (max-width: 400px) {
+  .voice-bar-faces {
+    display: none;
+  }
+}
+
+.voice-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 4px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mint) 14%, var(--dusk));
+  color: var(--ink);
+  font-size: var(--step--1);
+  line-height: 1.4;
+}
+
+.voice-hint span {
+  flex: 1;
+}
+
+.voice-hint .btn-link {
+  flex: none;
+  font-weight: 700;
+}
+
+.account-button.is-signed-out {
+  display: inline-flex;
+  gap: 5px;
+  width: auto;
+  padding-inline: 10px 12px;
+  border: 2px solid var(--rule);
+  border-radius: 999px;
+  color: var(--ink);
+}
+
+.account-button.is-signed-out svg {
+  width: 16px;
+  height: 16px;
+}
+
+.account-label {
+  font-size: var(--step--1);
+  font-weight: 600;
+  white-space: nowrap;
+}

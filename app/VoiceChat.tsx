@@ -1,9 +1,9 @@
 /**
- * Voice chat controls: a button in the top bar (how many people are in the
- * voice chat, lights up when someone talks), a quick mute button while you're
- * in, and a sheet with everyone in the chat.
+ * Voice chat controls: a bar under the top bar in every room screen, and a
+ * sheet with everyone in the chat.
  */
 import { useState } from "react";
+import { load, save } from "./useRoom";
 import type { RoomView } from "../shared/types";
 import { Avatar } from "./components";
 import { useT, type StringKey } from "./i18n";
@@ -42,38 +42,92 @@ function SpeakerIcon({ off = false }: { off?: boolean }) {
   );
 }
 
-/** Top-bar buttons: open the voice chat, and (while in it) mute yourself. */
-export function VoiceButtons({ state, voice }: { state: RoomView; voice: Voice }) {
+/**
+ * The voice bar: a clear strip under the top bar in every room screen. Before
+ * you join it says who is talking and has a big "Join voice" button; once
+ * you're in it shows everyone in the voice chat (lit up while they talk), with
+ * Mute and Leave right there. Tapping the faces opens the full voice sheet.
+ */
+export function VoiceBar({ state, voice }: { state: RoomView; voice: Voice }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
-  const count = state.voice.length;
-  const talking = voice.joined && voice.speaking.size > 0;
+  const [hint, setHint] = useState(() => load("arhkaka.voiceHint") !== "1");
+  const closeHint = () => {
+    save("arhkaka.voiceHint", "1");
+    setHint(false);
+  };
+  const members = state.voice;
+  const person = (id: string) => state.players.find((p) => p.id === id) ?? { id, name: "?" };
+  const trouble = voice.joined && (voice.needsTap || Object.values(voice.links).includes("failed"));
+  const inGame = !!state.game;
+  const label = members.length
+    ? t("voiceBarIn", { n: members.length })
+    : t("voiceBarEmpty");
   return (
     <>
-      <span className="voice-buttons">
-        <button
-          type="button"
-          className={`voice-open${voice.joined ? " is-in" : ""}${talking ? " is-talking" : ""}${voice.joined && (voice.needsTap || Object.values(voice.links).includes("failed")) ? " has-trouble" : ""}`}
-          onClick={() => setOpen(true)}
-          aria-label={t("voiceTitle")}
-          title={t("voiceTitle")}
-        >
-          <HeadsetIcon />
-          {count > 0 && <span className="voice-count">{count}</span>}
+      <section
+        className={`voice-bar${voice.joined ? " is-in" : ""}${voice.speaking.size ? " is-live" : ""}${trouble ? " has-trouble" : ""}${inGame ? " is-compact" : ""}`}
+        aria-label={t("voiceTitle")}
+      >
+        <button type="button" className="voice-bar-main" onClick={() => setOpen(true)}>
+          <span className="voice-bar-icon" aria-hidden="true">
+            <HeadsetIcon />
+          </span>
+          <span className="voice-bar-text">
+            <span className="voice-bar-title">{t("voiceTitle")}</span>
+            <span className="voice-bar-sub">{trouble ? t("voiceBarTrouble") : voice.joined ? t(voice.muted ? "voiceBarYouMuted" : "voiceBarYouLive") : label}</span>
+          </span>
+          {members.length > 0 && (
+            <span className="voice-bar-faces" aria-hidden="true">
+              {members.slice(0, 4).map((m) => (
+                <span key={m.id} className={`voice-face${voice.speaking.has(m.id) ? " is-talking" : ""}${m.muted ? " is-muted" : ""}`}>
+                  <Avatar player={person(m.id)} size={26} />
+                </span>
+              ))}
+              {members.length > 4 && <span className="voice-face voice-more">+{members.length - 4}</span>}
+            </span>
+          )}
         </button>
-        {voice.joined && (
+        {voice.joined ? (
+          <span className="voice-bar-actions">
+            <button
+              type="button"
+              className={`voice-bar-mic${voice.muted ? " is-muted" : ""}${voice.speaking.has(state.you) ? " is-talking" : ""}`}
+              onClick={voice.toggleMute}
+              aria-pressed={voice.muted}
+            >
+              <MicIcon off={voice.muted} />
+              <span>{voice.muted ? t("voiceBarUnmute") : t("voiceBarMute")}</span>
+            </button>
+            <button type="button" className="voice-bar-leave" onClick={voice.leave} aria-label={t("voiceLeave")} title={t("voiceLeave")}>
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+              </svg>
+            </button>
+          </span>
+        ) : (
           <button
             type="button"
-            className={`voice-mic${voice.muted ? " is-muted" : ""}${voice.speaking.has(state.you) ? " is-talking" : ""}`}
-            onClick={voice.toggleMute}
-            aria-pressed={voice.muted}
-            aria-label={voice.muted ? t("voiceUnmute") : t("voiceMute")}
-            title={voice.muted ? t("voiceUnmute") : t("voiceMute")}
+            className="voice-bar-join"
+            disabled={voice.joining}
+            onClick={() => {
+              closeHint();
+              void voice.join();
+            }}
           >
-            <MicIcon off={voice.muted} />
+            <MicIcon />
+            <span>{voice.joining ? t("voiceJoining") : t("voiceBarJoin")}</span>
           </button>
         )}
-      </span>
+      </section>
+      {hint && !voice.joined && !inGame && (
+        <p className="voice-hint" role="note">
+          <span>{t("voiceBarHint")}</span>
+          <button type="button" className="btn-link" onClick={closeHint}>
+            {t("voiceBarHintOk")}
+          </button>
+        </p>
+      )}
       {open && <VoiceSheet state={state} voice={voice} onClose={() => setOpen(false)} />}
     </>
   );
