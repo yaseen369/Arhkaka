@@ -6687,3 +6687,55 @@ html:not([data-game]) .lobby .action-bar {
 .setup-body {
   scrollbar-width: thin;
 }
+
+/* Username and password sign-in. */
+.pw-open {
+  gap: 10px;
+}
+.pw-auth {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  text-align: start;
+}
+.pw-auth .field {
+  margin: 0;
+}
+.pw-auth .setting-hint {
+  margin: 4px 0 0;
+}
+.pw-auth .setting-hint.is-bad {
+  color: var(--rose);
+}
+.pw-row {
+  position: relative;
+}
+.pw-row input {
+  width: 100%;
+  padding-inline-end: 72px;
+}
+.pw-show {
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.85rem;
+}
+.pw-auth input[dir="ltr"]::placeholder {
+  text-align: start;
+}
+.account-signin {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.welcome-card .pw-auth .setting-hint,
+.account-signin .pw-auth .setting-hint {
+  text-align: start;
+}
+.welcome-card .pw-auth > .setting-hint:last-child {
+  text-align: center;
+}

@@ -26,6 +26,7 @@ import { AccountSheet } from "../AccountSheet";
 import { GuestNudge, HomeFriends } from "../HomeFriends";
 import { ProfileSheet } from "../Profile";
 import { VoiceBar } from "../VoiceChat";
+import { PasswordAuth } from "../PasswordAuth";
 import type { Voice } from "../voice";
 import { galleryData, type Account, type PresenceStatus } from "../account";
 import states from "../../scripts/gallery-states.json";
@@ -118,6 +119,8 @@ const fakeAccount = (lang: Lang): Account =>
     profile: { id: "me", name: NAMES[lang][0], avatar_url: null, friend_code: "A7K2M", bio: "", fav_game: "imposter" },
     avatar: undefined,
     signIn: async () => {},
+    logIn: async () => "wrong",
+    signUp: async () => "taken",
     signOut: async () => {},
     rename: async () => true,
     updateProfile: async () => true,
@@ -191,6 +194,23 @@ function One({ id }: { id: string }) {
   }
   if (key === "home") {
     screen = <Home initialName="" initialCode="" error={null} onCreate={noop} onJoin={noop} onContact={noop} />;
+  } else if (key === "social|welcome-login" || key === "social|welcome-signup") {
+    screen = (
+      <Welcome
+        code=""
+        onSignIn={noop}
+        onGuest={noop}
+        onAbout={noop}
+        passwordAuth={<PasswordAuth account={fakeAccount(lang)} startOpen initialMode={key.endsWith("signup") ? "signup" : "login"} />}
+      />
+    );
+  } else if (key === "social|account-signedout") {
+    screen = (
+      <>
+        <Home initialName="" initialCode="" error={null} onCreate={noop} onJoin={noop} onContact={noop} />
+        <AccountSheet account={{ ...fakeAccount(lang), user: null, profile: null } as unknown as Account} state={null} presence={PRESENCE} onClose={noop} />
+      </>
+    );
   } else if (key === "social|welcome" || key === "social|welcome-join") {
     screen = <Welcome code={key.endsWith("join") ? "4821" : ""} onSignIn={noop} onGuest={noop} onAbout={noop} />;
   } else if (key === "social|home-guest" || key === "social|home-signed") {
@@ -279,6 +299,9 @@ function One({ id }: { id: string }) {
 const SOCIAL = [
   "social|welcome",
   "social|welcome-join",
+  "social|welcome-login",
+  "social|welcome-signup",
+  "social|account-signedout",
   "social|home-guest",
   "social|home-signed",
   "social|about",

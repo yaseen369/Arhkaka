@@ -2,6 +2,7 @@
  * The first screen: sign in (friends, invites, profile, badges) or play as a
  * guest straight away. Guests can do everything in a room; nobody has to sign up.
  */
+import type { ReactNode } from "react";
 import { useT } from "../i18n";
 import { NightCourtyard } from "../scenes";
 
@@ -10,8 +11,11 @@ export function Welcome({
   onSignIn,
   onGuest,
   onAbout,
+  passwordAuth,
 }: {
   code: string;
+  /** The username and password form (PasswordAuth). */
+  passwordAuth?: ReactNode;
   onSignIn: () => void;
   onGuest: () => void;
   onAbout: () => void;
@@ -38,6 +42,7 @@ export function Welcome({
           </svg>
           {t("accGoogle")}
         </button>
+        {passwordAuth}
         <ul className="welcome-perks">
           <li>{t("welcomePerkFriends")}</li>
           <li>{t("welcomePerkProfile")}</li>

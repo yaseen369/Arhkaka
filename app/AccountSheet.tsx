@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { GAME_IDS, type GameId, type RoomView } from "../shared/types";
 import { api, type Account, type ActivityRow, type Friend, type FriendWin, type LeaderRow, type PresenceStatus, type PublicProfile, type StatRow } from "./account";
+import { PasswordAuth } from "./PasswordAuth";
 import { Badges, PresenceDot, ProfileSheet } from "./Profile";
 import { GameMark } from "./gameMarks";
 import { Avatar, Segmented } from "./components";
@@ -57,6 +58,7 @@ export function AccountSheet({
               <GoogleMark />
               {t("accGoogle")}
             </button>
+            <PasswordAuth account={account} />
             <p className="setting-hint">{t("accOptional")}</p>
           </div>
         )}

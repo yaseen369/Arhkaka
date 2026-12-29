@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ErrorCode, Lang } from "../shared/types";
 import { Confetti } from "./Confetti";
 import { AccountSheet } from "./AccountSheet";
+import { PasswordAuth } from "./PasswordAuth";
 import { api, useAccount, useInvites, usePresence } from "./account";
 import { Avatar } from "./components";
 import { ContactSheet } from "./ContactSheet";
@@ -207,6 +208,7 @@ export function App() {
           setGuest(true);
         }}
         onAbout={() => setAboutOpen(true)}
+        passwordAuth={<PasswordAuth account={account} />}
       />
     );
   } else if (!session) {
@@ -217,7 +219,7 @@ export function App() {
           !account.enabled || linkCode ? null : account.user ? (
             <HomeFriends presence={presence} onOpenFriends={() => setAccountOpen(true)} />
           ) : (
-            <GuestNudge onSignIn={() => void account.signIn()} />
+            <GuestNudge onSignIn={() => setAccountOpen(true)} />
           )
         }
         key={account.profile?.name ?? "home"}

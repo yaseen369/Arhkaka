@@ -25,6 +25,32 @@ export function supabase(): Promise<SupabaseClient> | null {
   return client;
 }
 
+/**
+ * Accounts with a username and password. Supabase needs an email for these,
+ * so each username gets a made-up address on a reserved domain that can
+ * never receive mail. Nobody types or sees it.
+ */
+const USER_DOMAIN = "users.arhkaka.invalid";
+export const USERNAME_RE = /^[a-z0-9][a-z0-9_.]{2,15}$/;
+export const cleanUsername = (u: string) => u.trim().toLowerCase();
+const loginEmail = (who: string) => (who.includes("@") ? who.trim() : `${cleanUsername(who)}@${USER_DOMAIN}`);
+
+export type AuthError = "wrong" | "taken" | "weak" | "badName" | "off" | "confirm" | "busy" | "network" | "other";
+
+function authError(e: { message?: string; status?: number; code?: string } | null): AuthError | null {
+  if (!e) return null;
+  const m = `${e.code ?? ""} ${e.message ?? ""}`.toLowerCase();
+  if (/invalid.*(credential|grant)|invalid_credentials/.test(m)) return "wrong";
+  if (/already (registered|exists)|user_already_exists|email_exists/.test(m)) return "taken";
+  if (/password.*(at least|short|weak)|weak_password/.test(m)) return "weak";
+  if (/not confirmed|email_not_confirmed|confirmation/.test(m)) return "confirm";
+  if (/signups? not allowed|disabled|provider/.test(m)) return "off";
+  if (/invalid.*email|email_address_invalid/.test(m)) return "badName";
+  if (/rate|too many|429/.test(m) || e.status === 429) return "busy";
+  if (/fetch|network/.test(m)) return "network";
+  return "other";
+}
+
 export interface Profile {
   id: string;
   name: string;
@@ -181,6 +207,38 @@ export function useAccount() {
     });
   }, [sb]);
 
+  /** Log in with a username (or email) and password. Returns a problem, or null when it worked. */
+  const logIn = useCallback(
+    async (who: string, password: string): Promise<AuthError | null> => {
+      if (!sb) return "network";
+      if (!who.includes("@") && !USERNAME_RE.test(cleanUsername(who))) return "wrong";
+      const { error } = await sb.auth.signInWithPassword({ email: loginEmail(who), password });
+      return authError(error);
+    },
+    [sb],
+  );
+
+  /** Make a new account with a username and password, and sign in to it. */
+  const signUp = useCallback(
+    async (username: string, password: string): Promise<AuthError | null> => {
+      if (!sb) return "network";
+      const name = cleanUsername(username);
+      if (!USERNAME_RE.test(name)) return "badName";
+      if (password.length < 6) return "weak";
+      const { data, error } = await sb.auth.signUp({
+        email: loginEmail(name),
+        password,
+        options: { data: { full_name: name, username: name } },
+      });
+      if (error) return authError(error);
+      // Supabase hides "already taken" when email confirmation is on: it answers with a user that has no identities.
+      if (data.user && (data.user.identities?.length ?? 0) === 0) return "taken";
+      if (!data.session) return "confirm";
+      return null;
+    },
+    [sb],
+  );
+
   const signOut = useCallback(async () => {
     await sb?.auth.signOut();
     setProfile(null);
@@ -220,8 +278,12 @@ export function useAccount() {
     /** Google picture to show next to your name in rooms. */
     avatar: isGooglePicture(profile?.avatar_url) ? profile!.avatar_url! : undefined,
     signIn,
+    logIn,
+    signUp,
     signOut,
     rename,
+    /** Signed in with a username and password (not Google). */
+    username: (session?.user?.email ?? "").endsWith(`@${USER_DOMAIN}`) ? session!.user.email!.split("@")[0] : null,
   };
 }
 
