@@ -73,6 +73,7 @@ export function Lobby({
   return (
     <main className="screen lobby">
       <NightCourtyard />
+      <div className="lobby-side">
       <section className="room-code" aria-label={t("room")}>
         <p className="room-code-label">{t("room")}</p>
         <p className="room-code-digits" dir="ltr">
@@ -152,10 +153,19 @@ export function Lobby({
       )}
 
       {signedIn && <InviteFriends state={state} presence={presence} />}
+      </div>
 
-      <section className="block">
-        <h2 className="block-title">{t("game")}</h2>
-        {([
+      <div className="lobby-main">
+      <section className="block game-block">
+        <h2 className="block-title">
+          {t("game")}
+          {!isHost && <span className="block-aside">{t("hostPicks")}</span>}
+        </h2>
+        {!isHost ? (
+          <div className="game-picker is-single">
+            <GameOption id={settings.game} selected disabled onSelect={() => {}} />
+          </div>
+        ) : ([
           ["groupSolo", SOLO_GAMES],
           ["groupTeams", TEAM_GAMES],
         ] as const).map(([label, ids]) => (
@@ -204,6 +214,7 @@ export function Lobby({
           />
         </div>}
       </section>
+      </div>
 
       <footer className="action-bar">
         {isHost ? (

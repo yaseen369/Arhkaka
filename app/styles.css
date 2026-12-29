@@ -6309,3 +6309,306 @@ html:not([data-game]) .lobby .action-bar {
 .topbar .btn-link {
   white-space: nowrap;
 }
+
+/* ===========================================================================
+   Layout that fits the screen: compact on phones, columns on iPad and laptop
+   =========================================================================== */
+
+/* On phones the two lobby columns simply stack. */
+.lobby-side,
+.lobby-main {
+  display: contents;
+}
+
+/* ---- Game picker: compact tiles, the chosen game shows its description ---- */
+.game-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.game-picker .game-pick:not(.is-on) {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  padding: 10px;
+  border-radius: 14px;
+}
+
+.game-picker .game-pick:not(.is-on) .game-mark {
+  width: 34px;
+  height: 34px;
+  font-size: 0.95rem;
+}
+
+.game-picker .game-pick:not(.is-on) .game-pick-text strong {
+  font-size: var(--step-0);
+  overflow-wrap: anywhere;
+}
+
+.game-picker .game-pick:not(.is-on) .game-pick-desc {
+  display: none;
+}
+
+.game-picker .game-pick.is-on {
+  grid-column: 1 / -1;
+}
+
+.game-picker.is-single {
+  grid-template-columns: 1fr;
+}
+
+/* ---- Room code: a little smaller, Lock sits in the same row as Share and QR ---- */
+.room-code {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 8px;
+}
+
+.room-code-label,
+.room-code-digits,
+.room-qr {
+  flex-basis: 100%;
+  justify-content: center;
+  text-align: center;
+}
+
+.room-code-actions {
+  display: contents;
+}
+
+.room-code .lock-toggle {
+  margin: 0;
+  align-self: stretch;
+}
+
+@media (max-width: 420px) {
+  .room-code-digits span {
+    width: 54px;
+    height: 64px;
+    font-size: 2.5rem;
+  }
+
+  .room-code .btn {
+    min-height: 44px;
+    padding-inline: 14px;
+    font-size: var(--step-0);
+  }
+
+  .screen {
+    gap: 18px;
+  }
+
+  .block-title {
+    margin-bottom: 8px;
+  }
+
+  /* Home: a shorter heading and compact game tiles, so the room form and the games fit sooner. */
+  .wordmark {
+    font-size: clamp(3.6rem, 19vw, 5rem);
+  }
+
+  .home-games .home-game {
+    min-height: 0;
+    padding: 10px;
+    border-radius: 16px;
+  }
+
+  .home-games .home-game .game-mark {
+    width: 32px;
+    height: 32px;
+  }
+
+  .home-games .home-game-desc {
+    display: none;
+  }
+}
+
+/* Short phones: tighter still. */
+@media (max-height: 760px) and (max-width: 520px) {
+  .home {
+    padding-top: 4px;
+    gap: 14px;
+  }
+
+  .tagline {
+    margin-top: 4px;
+  }
+
+  .voice-hint {
+    font-size: 0.78rem;
+    padding: 6px 10px;
+  }
+}
+
+/* ---- iPad and up: a wider page ---- */
+@media (min-width: 700px) {
+  .app {
+    max-width: 760px;
+  }
+
+  .game-picker {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .home-games .home-game-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* The games keep a comfortable column; their own art fills the screen around it. */
+  html[data-game] .app {
+    max-width: 640px;
+  }
+}
+
+/* ---- Laptop and iPad landscape: two columns ---- */
+@media (min-width: 980px) {
+  .app {
+    max-width: 1160px;
+    padding-inline: 32px;
+  }
+
+  html[data-game] .app {
+    max-width: 680px;
+  }
+
+  .topbar,
+  .voice-bar,
+  .voice-hint {
+    width: 100%;
+  }
+
+  /* Lobby: room and players on one side, game and settings on the other. */
+  .screen.lobby {
+    display: grid;
+    grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
+    column-gap: 40px;
+    row-gap: 0;
+    align-items: start;
+  }
+
+  .lobby-side,
+  .lobby-main {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    min-width: 0;
+  }
+
+  .screen.lobby > .action-bar {
+    grid-column: 1 / -1;
+  }
+
+  html:not([data-game]) .lobby .action-bar {
+    margin-inline: 0;
+    margin-top: 22px;
+    border: 1px solid var(--rule);
+    border-radius: 20px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 20px;
+    padding: 14px 18px;
+    bottom: 12px;
+  }
+
+  html:not([data-game]) .lobby .action-bar > .btn,
+  html:not([data-game]) .lobby .action-bar .btn-big {
+    flex: none;
+    width: auto;
+    min-width: 280px;
+    min-height: 52px;
+  }
+
+  html:not([data-game]) .lobby .action-bar .action-note {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    text-align: start;
+  }
+
+  /* Home: the start card on one side, the games on the other. */
+  .screen.home {
+    display: grid;
+    grid-template-columns: minmax(360px, 440px) minmax(0, 1fr);
+    column-gap: 48px;
+    row-gap: 18px;
+    align-content: start;
+    align-items: start;
+  }
+
+  .screen.home > * {
+    grid-column: 1;
+  }
+
+  .screen.home > .home-games {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+    margin-top: 12px;
+  }
+
+  .screen.home > .home-foot {
+    grid-column: 1 / -1;
+  }
+
+  .home-nudge {
+    max-width: none;
+  }
+
+  /* With only the start card (a room link), keep it centred. */
+  .screen.home:not(:has(.home-games)) {
+    grid-template-columns: minmax(0, 460px);
+    justify-content: center;
+  }
+
+  /* Welcome stays a single centred card. */
+  .screen.welcome {
+    display: flex;
+    max-width: 480px;
+    margin-inline: auto;
+    width: 100%;
+  }
+}
+
+@media (min-width: 980px) {
+  .home-games .home-game-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .home-games .home-game {
+    min-height: 0;
+  }
+}
+
+/* Sudan Estates on a laptop or iPad in landscape: the board on one side, sized to the
+   screen's height, and the players, your places and the log on the other. */
+@media (min-width: 980px) and (orientation: landscape) {
+  html[data-game="estates"] .app {
+    max-width: 1240px;
+  }
+
+  .screen.estates {
+    display: grid;
+    grid-template-columns: minmax(0, min(calc(100dvh - 205px), 680px)) minmax(320px, 1fr);
+    column-gap: 28px;
+    row-gap: 14px;
+    align-items: start;
+    align-content: start;
+  }
+
+  .screen.estates > * {
+    grid-column: 2;
+    min-width: 0;
+  }
+
+  .screen.estates > .est-board {
+    grid-column: 1;
+    grid-row: 1 / span 30;
+    position: sticky;
+    top: 12px;
+  }
+
+  .screen.estates > .action-bar {
+    grid-column: 1 / -1;
+  }
+}

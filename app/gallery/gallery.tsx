@@ -313,7 +313,7 @@ function Index() {
                 <figcaption style={{ fontSize: 12 }}>
                   {k} · viewer {v}
                 </figcaption>
-                <iframe title={k} src={`#${k}~${lang}~${v}${q.get("shell") ? `~${q.get("shell")}` : ""}`} width={390} height={Number(q.get("h")) || 780} style={{ border: "1px solid #555", borderRadius: 12 }} />
+                <iframe title={k} src={`#${k}~${lang}~${v}${q.get("shell") ? `~${q.get("shell")}` : ""}`} width={Number(q.get("w")) || 390} height={Number(q.get("h")) || 780} style={{ border: "1px solid #555", borderRadius: 12 }} />
               </figure>
             ));
           })}
