@@ -8,6 +8,7 @@
  * hazard stripes...).
  */
 import type { ReactElement } from "react";
+import { createPortal } from "react-dom";
 import type { GameId } from "../shared/types";
 
 function Stars({ n = 40, seed = 7, h = 60 }: { n?: number; seed?: number; h?: number }) {
@@ -322,17 +323,20 @@ const SCENES: Partial<Record<GameId, (p: { phase?: string }) => ReactElement>> =
 
 export function Scene({ id, phase }: { id: GameId; phase?: string }) {
   const Art = SCENES[id];
-  if (!Art) return null;
-  return (
+  if (!Art || typeof document === "undefined") return null;
+  // Straight into <body>: a moving parent (screen animations) would drag a fixed layer with it.
+  return createPortal(
     <div className={`scene scene-${id}`} aria-hidden="true">
       <Art phase={phase} />
-    </div>
+    </div>,
+    document.body,
   );
 }
 
 /** The home screen and lobby: a Sudanese courtyard at night. */
 export function NightCourtyard() {
-  return (
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <div className="scene scene-home" aria-hidden="true">
       <svg className="scene-art" viewBox="0 0 400 860" preserveAspectRatio="xMidYMax slice">
         <defs>
@@ -370,6 +374,7 @@ export function NightCourtyard() {
           <rect x="356" y="770" width="10" height="14" rx="2" />
         </g>
       </svg>
-    </div>
+    </div>,
+    document.body,
   );
 }

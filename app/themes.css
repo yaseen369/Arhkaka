@@ -1,0 +1,1057 @@
+/* =====================================================================
+   Each game's own world.
+
+   Every game screen sets <html data-game="..."> (and data-phase), and draws
+   a background scene (scenes.tsx). Here each game gets:
+     - its colours: the shared screens are built on a few colour names
+       (--night ground, --dusk panels, --dusk-2 fields, --rule lines,
+       --ink text, --muted quiet text, --lantern the main action), so
+       changing them re-colours everything at once;
+     - its type: --display is every heading, card and button;
+     - its materials and signature pieces (velvet, newsprint, chalk, a radio
+       dial...).
+   Sudan Estates keeps its own board look from styles.css.
+   ===================================================================== */
+
+@import "@fontsource/rakkas";
+@import "@fontsource-variable/marhey";
+@import "@fontsource/amiri";
+@import "@fontsource/amiri/700.css";
+@import "@fontsource/aref-ruqaa";
+@import "@fontsource/aref-ruqaa/700.css";
+@import "@fontsource/kalam";
+@import "@fontsource/kalam/700.css";
+@import "@fontsource/lalezar";
+@import "@fontsource/share-tech-mono";
+@import "@fontsource-variable/cinzel";
+@import "@fontsource-variable/el-messiri";
+@import "@fontsource/special-elite";
+@import "@fontsource-variable/changa";
+@import "@fontsource-variable/lemonada";
+@import "@fontsource/bungee";
+@import "@fontsource/limelight";
+@import "@fontsource-variable/reem-kufi";
+
+/* ---------- Shared frame for every world ---------- */
+
+.scene {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.scene-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The stars belong to Sahra's own night (home, lobby, Werewolf). */
+html[data-game]:not([data-game="werewolf"]) body::before {
+  display: none;
+}
+
+html[data-game] body {
+  background: var(--ground, var(--night));
+  background-attachment: fixed;
+}
+
+/* The bar at the bottom fades into the game's own ground. */
+html[data-game] .action-bar {
+  background: linear-gradient(to bottom, transparent, var(--bar, var(--night)) 28%);
+}
+
+html[data-game] .game-category {
+  background: var(--chip, var(--dusk-2));
+  color: var(--chip-ink, var(--ink));
+}
+
+html[data-game] .game-head .game-name {
+  font-family: var(--display);
+  font-size: var(--step-1);
+  line-height: 1.1;
+}
+
+/* A paper surface: used by several worlds for cards and sheets. */
+.paper-sheet {
+  background: var(--paper);
+  color: var(--paper-ink);
+}
+
+/* =====================================================================
+   Imposter: a masquerade on a theatre stage.
+   Wine-black velvet, gold trim, one warm spotlight, a sealed invitation.
+   ===================================================================== */
+
+html[data-game="imposter"] {
+  --ground: radial-gradient(120% 60% at 50% 0%, #3a0a1b 0%, #1a050c 60%, #12030a 100%);
+  --night: #16040b;
+  --bar: #14030a;
+  --dusk: #2c0c18;
+  --dusk-2: #3d1222;
+  --rule: #6e2a3c;
+  --ink: #fbeee6;
+  --muted: #d6a9b2;
+  --lantern: #e8b64c;
+  --lantern-deep: #9c6d18;
+  --lantern-ink: #2a1600;
+  --rose: #ff5d7a;
+  --paper: #fbf3e2;
+  --paper-ink: #2b1018;
+  --accent: #e8b64c;
+  --chip: #4a1426;
+  --display: "Rakkas", "Baloo Bhaijaan 2 Variable", serif;
+}
+
+.scene-imposter .sc-fold {
+  fill: none;
+  stroke: #2a0410;
+  stroke-width: 7;
+  opacity: 0.55;
+}
+
+html[data-game="imposter"] .block,
+html[data-game="imposter"] .clue-list li,
+html[data-game="imposter"] .vote-option {
+  border-radius: 12px;
+}
+
+html[data-game="imposter"] .clue-list li,
+html[data-game="imposter"] .vote-option {
+  background: linear-gradient(180deg, #34101e, #270b16);
+  box-shadow: inset 0 0 0 1px rgba(232, 182, 76, 0.18);
+}
+
+html[data-game="imposter"] .vote-option.is-chosen {
+  background: linear-gradient(180deg, #4a1426, #33101c);
+  border-color: var(--lantern);
+  box-shadow: 0 0 0 1px var(--lantern), 0 0 24px rgba(232, 182, 76, 0.25);
+}
+
+/* The secret card: a sealed invitation with gold foil and a wax seal. */
+html[data-game="imposter"] .secret-back {
+  background-color: #6d1126;
+  background-image:
+    repeating-linear-gradient(45deg, rgba(232, 182, 76, 0.16) 0 2px, transparent 2px 14px),
+    repeating-linear-gradient(-45deg, rgba(232, 182, 76, 0.16) 0 2px, transparent 2px 14px),
+    linear-gradient(160deg, #8a1730, #4d0a1a);
+  background-size: auto;
+  box-shadow: 0 14px 0 -6px #3a0612, 0 24px 44px rgba(0, 0, 0, 0.55);
+}
+
+html[data-game="imposter"] .secret-back-pattern {
+  border: 2px solid #e8b64c;
+  box-shadow: inset 0 0 0 4px #6d1126, inset 0 0 0 5px rgba(232, 182, 76, 0.6);
+}
+
+html[data-game="imposter"] .secret-card:not(.is-small) .secret-back::after {
+  content: "";
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 38% 34%, #ff8a8a 0 8%, transparent 30%),
+    radial-gradient(circle, #c0213a 0 58%, #8e1226 60% 100%);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+html[data-game="imposter"] .secret-hint {
+  z-index: 1;
+  margin-top: 120px;
+  background: #fbf3e2;
+  color: #2b1018;
+}
+
+html[data-game="imposter"] .secret-front {
+  background:
+    linear-gradient(#fbf3e2, #f3e4c6);
+  color: #2b1018;
+  box-shadow: inset 0 0 0 10px #fbf3e2, inset 0 0 0 12px #c99a3a;
+}
+
+html[data-game="imposter"] .tone-imposter .secret-front {
+  background: linear-gradient(160deg, #1c0a10, #3a0a1b);
+  color: #ffd8df;
+  box-shadow: inset 0 0 0 10px #1c0a10, inset 0 0 0 12px #ff5d7a;
+}
+
+html[data-game="imposter"] .card-word {
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+html[data-game="imposter"] .verdict-title {
+  color: var(--lantern);
+  text-shadow: 0 2px 0 #3a0612, 0 0 30px rgba(232, 182, 76, 0.35);
+}
+
+html[data-game="imposter"] .btn-primary {
+  background: linear-gradient(180deg, #f3cf72, #d9a13a);
+  border-radius: 10px;
+}
+
+/* =====================================================================
+   Know your friends: a scrapbook pinned on cork.
+   Polaroid options, washi tape, a handwritten feel.
+   ===================================================================== */
+
+html[data-game="friends"] {
+  --ground:
+    radial-gradient(circle at 20% 30%, rgba(0, 0, 0, 0.12) 0 1px, transparent 1.5px) 0 0 / 9px 9px,
+    radial-gradient(circle at 70% 60%, rgba(255, 230, 190, 0.1) 0 1px, transparent 1.5px) 0 0 / 7px 7px,
+    radial-gradient(120% 80% at 50% 0%, #a06b3e 0%, #7a4f2c 70%, #5f3d22 100%);
+  --night: #5f3d22;
+  --bar: #5f3d22;
+  --dusk: rgba(52, 31, 16, 0.55);
+  --dusk-2: #4a2f1a;
+  --rule: rgba(255, 240, 220, 0.35);
+  --ink: #fff8ec;
+  --muted: #f3dcc0;
+  --lantern: #ff6b4a;
+  --lantern-deep: #c2402a;
+  --lantern-ink: #fff8ec;
+  --mint: #7fe0c3;
+  --paper: #fffdf7;
+  --paper-ink: #3b2614;
+  --accent: #ffd36b;
+  --chip: #ffd36b;
+  --chip-ink: #3b2614;
+  --display: "Marhey Variable", "Baloo Bhaijaan 2 Variable", sans-serif;
+}
+
+html[data-game="friends"] input {
+  background: #fffdf7;
+  color: #3b2614;
+  border-radius: 4px;
+}
+
+html[data-game="friends"] .spotlight-question {
+  position: relative;
+  padding: 18px 20px 20px;
+  background: #fffdf7;
+  color: #3b2614;
+  border-radius: 4px;
+  box-shadow: 0 12px 24px rgba(40, 20, 5, 0.35);
+  transform: rotate(-1.2deg);
+  max-width: none;
+  font-size: var(--step-2);
+}
+
+html[data-game="friends"] .spotlight-question::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 92px;
+  height: 24px;
+  transform: translateX(-50%) rotate(3deg);
+  background: rgba(255, 211, 107, 0.85);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+html[data-game="friends"] .spotlight .avatar {
+  box-shadow: 0 0 0 5px #fffdf7, 0 6px 16px rgba(40, 20, 5, 0.4);
+}
+
+html[data-game="friends"] .spotlight-about {
+  color: #ffd36b;
+}
+
+/* Options: polaroid-style slips, slightly tilted. */
+html[data-game="friends"] .option {
+  background: #fffdf7;
+  color: #3b2614;
+  border-radius: 4px;
+  border: 0;
+  padding: 14px 16px;
+  box-shadow: 0 6px 14px rgba(40, 20, 5, 0.3);
+}
+
+html[data-game="friends"] .options li:nth-child(odd) .option {
+  transform: rotate(-0.8deg);
+}
+
+html[data-game="friends"] .options li:nth-child(even) .option {
+  transform: rotate(0.7deg);
+}
+
+html[data-game="friends"] .option.is-chosen {
+  background: #fff1b8;
+  box-shadow: 0 0 0 3px #ff6b4a, 0 8px 16px rgba(40, 20, 5, 0.35);
+}
+
+html[data-game="friends"] .option.is-answer {
+  background: #d9f7ea;
+  box-shadow: 0 0 0 3px #2fa37b, 0 8px 16px rgba(40, 20, 5, 0.35);
+}
+
+html[data-game="friends"] .option-pickers .avatar {
+  box-shadow: 0 0 0 2px #fffdf7;
+}
+
+html[data-game="friends"] .btn {
+  border-radius: 999px;
+}
+
+html[data-game="friends"] .scoreboard li,
+html[data-game="friends"] .block {
+  border-radius: 6px;
+}
+
+/* =====================================================================
+   Bluff trivia: an evening newspaper on a dark desk.
+   The fact is a front-page clipping; fakes are typed slips; TRUE is stamped.
+   ===================================================================== */
+
+html[data-game="bluff"] {
+  --ground:
+    repeating-linear-gradient(92deg, rgba(255, 255, 255, 0.015) 0 2px, transparent 2px 9px),
+    linear-gradient(180deg, #2a211a 0%, #1c1611 100%);
+  --night: #1c1611;
+  --bar: #1c1611;
+  --dusk: #2e251d;
+  --dusk-2: #3a2f25;
+  --rule: #5a4a3a;
+  --ink: #f6efe2;
+  --muted: #c9b9a0;
+  --lantern: #d7322b;
+  --lantern-deep: #8f1b16;
+  --lantern-ink: #fff6ef;
+  --rose: #ff6b5e;
+  --mint: #79d6a6;
+  --paper: #f3ecdc;
+  --paper-ink: #1b1712;
+  --accent: #d7322b;
+  --chip: #f3ecdc;
+  --chip-ink: #1b1712;
+  --display: "Amiri", "Baloo Bhaijaan 2 Variable", serif;
+}
+
+html[data-game="bluff"] input {
+  background: #f3ecdc;
+  color: #1b1712;
+  border-radius: 2px;
+  font-family: "Special Elite", "Amiri", monospace;
+}
+
+html[data-game="bluff"] .fact {
+  position: relative;
+  padding: 44px 20px 22px;
+  border-radius: 2px;
+  background:
+    linear-gradient(rgba(27, 23, 18, 0.05), rgba(27, 23, 18, 0)) 0 0 / 100% 40px no-repeat,
+    #f3ecdc;
+  font-weight: 700;
+  font-size: var(--step-2);
+  line-height: 1.45;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.45);
+  clip-path: polygon(0 1.5%, 4% 0, 9% 1.2%, 15% 0.2%, 22% 1.4%, 30% 0, 38% 1%, 46% 0.2%, 55% 1.3%, 63% 0, 71% 1.1%, 80% 0.3%, 88% 1.4%, 95% 0, 100% 1%, 100% 99%, 94% 100%, 86% 98.8%, 77% 100%, 68% 98.9%, 59% 100%, 50% 98.7%, 41% 100%, 32% 98.9%, 23% 100%, 14% 98.8%, 6% 100%, 0 98.9%);
+}
+
+/* A masthead line above the fact. */
+html[data-game="bluff"] .fact::before {
+  content: "SAHRA TIMES · سهرة تايمز";
+  position: absolute;
+  inset: 12px 18px auto;
+  padding-bottom: 6px;
+  border-bottom: 3px double #1b1712;
+  font-family: "Amiri", serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+html[data-game="bluff"] .fact-blank {
+  border-bottom-color: #d7322b;
+}
+
+html[data-game="bluff"] .option,
+html[data-game="bluff"] .bluff-result,
+html[data-game="bluff"] .sent-box {
+  border-radius: 2px;
+  background: #ece3cf;
+  color: #1b1712;
+  border: 0;
+  font-family: "Special Elite", "Amiri", monospace;
+  font-weight: 400;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+html[data-game="bluff"] .option.is-chosen {
+  background: #fff5d6;
+  box-shadow: 0 0 0 3px #d7322b, 0 6px 12px rgba(0, 0, 0, 0.4);
+}
+
+html[data-game="bluff"] .tag-truth,
+html[data-game="bluff"] .bluff-result.is-truth .tag {
+  border: 3px solid #1e8a5a;
+  color: #1e8a5a;
+  background: transparent;
+  border-radius: 4px;
+  transform: rotate(-6deg);
+  font-family: "Bungee", "Lalezar", sans-serif;
+  letter-spacing: 0.04em;
+}
+
+html[data-game="bluff"] .btn {
+  border-radius: 4px;
+}
+
+/* =====================================================================
+   Categories race: the school game, on a chalkboard and notebook paper.
+   ===================================================================== */
+
+html[data-game="categories"] {
+  --ground:
+    radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.05), transparent 60%),
+    radial-gradient(ellipse at 80% 70%, rgba(255, 255, 255, 0.04), transparent 55%),
+    linear-gradient(180deg, #24443a 0%, #1b352d 100%);
+  --night: #1b352d;
+  --bar: #1b352d;
+  --dusk: rgba(10, 30, 24, 0.55);
+  --dusk-2: #2c5246;
+  --rule: rgba(240, 240, 225, 0.35);
+  --ink: #f2f0e6;
+  --muted: #c6d3c8;
+  --lantern: #f6d55c;
+  --lantern-deep: #b8941e;
+  --lantern-ink: #1d2a24;
+  --rose: #ff8a7a;
+  --mint: #9be7c4;
+  --paper: #fbf9f1;
+  --paper-ink: #1c2e6b;
+  --accent: #f6d55c;
+  --chip: rgba(242, 240, 230, 0.15);
+  --display: "Kalam", "Aref Ruqaa", "Baloo Bhaijaan 2 Variable", cursive;
+}
+
+.scene-categories .sc-chalk {
+  stroke: rgba(242, 240, 230, 0.35);
+}
+
+/* The letter: a chalk letter on the board, ringed. */
+html[data-game="categories"] .letter-tile {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: transparent;
+  color: #f2f0e6;
+  border: 4px solid rgba(242, 240, 230, 0.8);
+  box-shadow: none;
+  font-size: 5rem;
+  text-shadow: 0 0 1px rgba(255, 255, 255, 0.8), 0 0 12px rgba(255, 255, 255, 0.15);
+}
+
+/* The answers: a sheet of lined notebook paper with a red margin. */
+html[data-game="categories"] .cat-fields {
+  position: relative;
+  gap: 0;
+  padding: 10px 14px 14px;
+  padding-inline-start: 34px;
+  border-radius: 3px;
+  background:
+    linear-gradient(to right, transparent 22px, #e9776b 22px 24px, transparent 24px) no-repeat,
+    repeating-linear-gradient(to bottom, #fbf9f1 0 55px, #9dbbe0 55px 56px),
+    #fbf9f1;
+  color: #1c2e6b;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.4);
+}
+
+html[data-game="categories"][dir="rtl"] .cat-fields {
+  background:
+    linear-gradient(to left, transparent 22px, #e9776b 22px 24px, transparent 24px) no-repeat,
+    repeating-linear-gradient(to bottom, #fbf9f1 0 55px, #9dbbe0 55px 56px),
+    #fbf9f1;
+}
+
+html[data-game="categories"] .cat-field {
+  min-height: 56px;
+}
+
+html[data-game="categories"] .cat-field label {
+  color: #a3352c;
+}
+
+html[data-game="categories"] .cat-field input {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding-inline: 4px;
+  color: #1c2e6b;
+  font-family: "Kalam", "Aref Ruqaa", cursive;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+html[data-game="categories"] .cat-field input::placeholder {
+  color: #7b8bb0;
+}
+
+html[data-game="categories"] .cat-field input:focus {
+  background: rgba(246, 213, 92, 0.25);
+}
+
+html[data-game="categories"] .answer-list li,
+html[data-game="categories"] .cat-review {
+  border-radius: 3px;
+}
+
+html[data-game="categories"] .btn-primary {
+  border-radius: 6px;
+}
+
+html[data-game="categories"] .btn-stop {
+  border-radius: 6px;
+  background: #ff8a7a;
+}
+
+/* =====================================================================
+   Word bomb: a defusing kit. Black steel, hazard yellow, red LEDs.
+   ===================================================================== */
+
+html[data-game="bomb"] {
+  --ground:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px),
+    radial-gradient(120% 70% at 50% 40%, #23262b 0%, #121315 70%, #0b0b0c 100%);
+  --night: #0f1012;
+  --bar: #0f1012;
+  --dusk: #1d2024;
+  --dusk-2: #2a2e34;
+  --rule: #444b55;
+  --ink: #f4f4f2;
+  --muted: #a8adb5;
+  --lantern: #ffd400;
+  --lantern-deep: #a88a00;
+  --lantern-ink: #121212;
+  --rose: #ff3b30;
+  --rose-deep: #b31d15;
+  --ember: #ff7a1a;
+  --paper: #ffd400;
+  --paper-ink: #121212;
+  --accent: #ffd400;
+  --chip: #2a2e34;
+  --display: "Lalezar", "Baloo Bhaijaan 2 Variable", sans-serif;
+}
+
+html[data-game="bomb"] .bomb-body {
+  fill: #1a1c20;
+  stroke: #4a515b;
+}
+
+html[data-game="bomb"] .bomb-cap {
+  fill: #3a3f46;
+}
+
+/* The letters to use: an LED display. */
+html[data-game="bomb"] .bomb-prompt {
+  background: #0a0a0a;
+  color: #ff3b30;
+  border: 3px solid #3a3f46;
+  border-radius: 8px;
+  font-family: "Share Tech Mono", monospace;
+  text-shadow: 0 0 6px rgba(255, 59, 48, 0.8), 0 0 18px rgba(255, 59, 48, 0.35);
+  box-shadow: inset 0 0 14px rgba(255, 59, 48, 0.25), 0 6px 0 #000;
+}
+
+html[data-game="bomb"] .btn-primary {
+  border-radius: 6px;
+  background: repeating-linear-gradient(-45deg, #ffd400 0 14px, #ffcc00 14px 28px);
+  box-shadow: 0 4px 0 #6b5800;
+}
+
+html[data-game="bomb"] input {
+  font-family: "Share Tech Mono", "Rubik Variable", monospace;
+  border-radius: 6px;
+}
+
+html[data-game="bomb"] .life {
+  filter: drop-shadow(0 0 4px rgba(255, 59, 48, 0.6));
+}
+
+/* =====================================================================
+   Werewolf: a village in the forest under a full moon; a red dawn by day.
+   ===================================================================== */
+
+html[data-game="werewolf"] {
+  --ground: linear-gradient(180deg, #0a1028 0%, #0b1330 45%, #070b1a 100%);
+  --night: #070b1a;
+  --bar: #070b1a;
+  --dusk: rgba(23, 33, 66, 0.78);
+  --dusk-2: #1f2c55;
+  --rule: #34457a;
+  --ink: #eef1ff;
+  --muted: #a9b4dc;
+  --lantern: #d9e1ff;
+  --lantern-deep: #8392c8;
+  --lantern-ink: #0a1028;
+  --rose: #ff4d5e;
+  --rose-deep: #a8192a;
+  --accent: #d9e1ff;
+  --chip: rgba(31, 44, 85, 0.85);
+  --display: "Cinzel Variable", "El Messiri Variable", serif;
+}
+
+html[data-game="werewolf"][data-phase="day"],
+html[data-game="werewolf"][data-phase="results"] {
+  --ground: linear-gradient(180deg, #3b1220 0%, #6e2a2a 40%, #b4572f 75%, #3b1220 100%);
+  --night: #2a0d16;
+  --bar: #2a0d16;
+  --dusk: rgba(42, 13, 22, 0.72);
+  --dusk-2: #4b1b25;
+  --rule: #7a3a3a;
+  --muted: #f0c2a8;
+  --lantern: #ffb36b;
+  --lantern-deep: #b5652b;
+  --lantern-ink: #2a0d16;
+}
+
+html[data-game="werewolf"][data-phase="day"] body::before,
+html[data-game="werewolf"][data-phase="results"] body::before {
+  display: none;
+}
+
+html[lang="ar"][data-game="werewolf"] {
+  --display: "El Messiri Variable", serif;
+}
+
+.scene-werewolf .sc-stars circle {
+  fill: #fff;
+}
+
+.scene-werewolf .sc-mist {
+  fill: url(#sc-moon);
+  opacity: 0;
+}
+
+html[data-game="werewolf"] .vote-option,
+html[data-game="werewolf"] .block {
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+html[data-game="werewolf"] .vote-option {
+  border-radius: 10px;
+  border: 1px solid rgba(217, 225, 255, 0.14);
+}
+
+html[data-game="werewolf"] .vote-option.is-chosen {
+  border-color: var(--rose);
+  background: rgba(255, 77, 94, 0.16);
+  box-shadow: 0 0 22px rgba(255, 77, 94, 0.25);
+}
+
+/* The role card: a carved wooden plaque. */
+html[data-game="werewolf"] .secret-back {
+  background-color: #1c2547;
+  background-image:
+    radial-gradient(circle at 50% 38%, #e9e5cf 0 18%, rgba(233, 229, 207, 0.15) 19%, transparent 40%),
+    linear-gradient(180deg, #1c2547, #0b1230);
+  background-size: auto;
+  box-shadow: 0 14px 0 -6px #070b1a, 0 24px 44px rgba(0, 0, 0, 0.6);
+}
+
+html[data-game="werewolf"] .secret-back-pattern {
+  border-color: rgba(217, 225, 255, 0.35);
+}
+
+html[data-game="werewolf"] .secret-front {
+  background: linear-gradient(180deg, #e9e5cf, #cdc7a8);
+  color: #121a38;
+}
+
+html[data-game="werewolf"] .tone-imposter .secret-front {
+  background: linear-gradient(180deg, #3a0a12, #14040a);
+  color: #ffccd2;
+  box-shadow: inset 0 0 0 2px #ff4d5e;
+}
+
+html[data-game="werewolf"] .btn-primary {
+  border-radius: 8px;
+  letter-spacing: 0.02em;
+}
+
+/* =====================================================================
+   Spymasters: an agency's mission board. Files on a dark desk,
+   typewritten code words, team stamps.
+   ===================================================================== */
+
+html[data-game="spies"] {
+  --ground: linear-gradient(180deg, #1b2229 0%, #12171c 100%);
+  --night: #12171c;
+  --bar: #12171c;
+  --dusk: #1f272f;
+  --dusk-2: #2a343e;
+  --rule: #3d4a57;
+  --ink: #eef2f4;
+  --muted: #a3b1bd;
+  --lantern: #e9c46a;
+  --lantern-deep: #9c7c2c;
+  --lantern-ink: #1b1a14;
+  --accent: #e9c46a;
+  --chip: #2a343e;
+  --display: "Special Elite", "Changa Variable", monospace;
+}
+
+html[lang="ar"][data-game="spies"] {
+  --display: "Changa Variable", sans-serif;
+}
+
+/* The board: a cork-free steel mission board. */
+html[data-game="spies"] .spy-grid {
+  background: #0d1115;
+  box-shadow: inset 0 0 0 1px #3d4a57, 0 18px 30px rgba(0, 0, 0, 0.5);
+  border-radius: 6px;
+}
+
+/* Each card: a manila file with a paper-clipped name slip. */
+html[data-game="spies"] .spy-card {
+  border-radius: 3px 10px 3px 3px;
+  background: linear-gradient(180deg, #e6cf98, #d8bd7e);
+  color: #1b1a14;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+html[data-game="spies"] .spy-word {
+  border-radius: 1px;
+  background: #fbf7ec;
+  font-family: "Special Elite", "Changa Variable", monospace;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+html[lang="ar"][data-game="spies"] .spy-word {
+  font-family: "Changa Variable", sans-serif;
+  font-weight: 600;
+}
+
+/* The key the spymasters see: a coloured file tab. */
+html[data-game="spies"] .spy-card.c-team0 {
+  background: linear-gradient(180deg, var(--team0) 0 30%, #e6cf98 30%);
+}
+
+html[data-game="spies"] .spy-card.c-team1 {
+  background: linear-gradient(180deg, var(--team1) 0 30%, #e6cf98 30%);
+}
+
+html[data-game="spies"] .spy-card.c-neutral {
+  background: linear-gradient(180deg, #9c8a64 0 30%, #e6cf98 30%);
+}
+
+html[data-game="spies"] .spy-card.c-assassin {
+  background: linear-gradient(180deg, #0b0b0b 0 30%, #3b3b3b 30%);
+}
+
+/* Opened: stamped in the team's colour. */
+html[data-game="spies"] .spy-card.is-revealed.c-neutral {
+  background: #b8a47a;
+}
+
+html[data-game="spies"] .spy-card.is-revealed.c-assassin {
+  background: repeating-linear-gradient(-45deg, #0b0b0b 0 8px, #222 8px 16px);
+}
+
+html[data-game="spies"] .spy-card.is-marked {
+  box-shadow: 0 0 0 3px var(--lantern), 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+html[data-game="spies"] .btn,
+html[data-game="spies"] input {
+  border-radius: 4px;
+}
+
+/* =====================================================================
+   Same wavelength: an old valve radio. Walnut, brass, a glowing dial.
+   ===================================================================== */
+
+html[data-game="wave"] {
+  --ground:
+    repeating-linear-gradient(88deg, rgba(0, 0, 0, 0.12) 0 2px, transparent 2px 11px, rgba(255, 220, 170, 0.04) 11px 13px, transparent 13px 23px),
+    linear-gradient(180deg, #4a2a16 0%, #2f1a0d 100%);
+  --night: #2a170b;
+  --bar: #2a170b;
+  --dusk: rgba(20, 10, 4, 0.5);
+  --dusk-2: #4b2c17;
+  --rule: #8a6234;
+  --ink: #fff3df;
+  --muted: #e2c59c;
+  --lantern: #ffb000;
+  --lantern-deep: #a36a00;
+  --lantern-ink: #2a170b;
+  --rose: #ff6a3d;
+  --accent: #ffb000;
+  --chip: #4b2c17;
+  --display: "Lemonada Variable", "Baloo Bhaijaan 2 Variable", sans-serif;
+}
+
+/* The dial: cream glass lit from behind, brass rim. */
+html[data-game="wave"] .wave-face {
+  fill: #f6e3b8;
+  stroke: #c99a4b;
+  stroke-width: 5;
+  filter: drop-shadow(0 0 18px rgba(255, 176, 0, 0.45));
+}
+
+html[data-game="wave"] .zone-2 {
+  fill: #e98a3a;
+}
+
+html[data-game="wave"] .zone-3 {
+  fill: #d4572a;
+}
+
+html[data-game="wave"] .zone-4 {
+  fill: #8a2a17;
+}
+
+html[data-game="wave"] .wave-needle {
+  stroke: #2a170b;
+  stroke-width: 4;
+}
+
+html[data-game="wave"] .wave-hub {
+  fill: #c99a4b;
+  stroke: #2a170b;
+  stroke-width: 2;
+}
+
+html[data-game="wave"] .wave-clue {
+  border-radius: 8px;
+  background: #1a0e06;
+  color: #ffb000;
+  box-shadow: inset 0 0 0 2px #8a6234, inset 0 0 16px rgba(255, 176, 0, 0.25);
+}
+
+html[data-game="wave"] .btn {
+  border-radius: 999px;
+}
+
+/* =====================================================================
+   Forbidden words, Act it out, Draw relay (one screen, three worlds).
+   ===================================================================== */
+
+/* Forbidden words: a quiz show with a red buzzer. */
+html[data-game="taboo"] {
+  --ground: radial-gradient(120% 70% at 50% 0%, #3a0f3f 0%, #1a0820 60%, #0e0412 100%);
+  --night: #0e0412;
+  --bar: #0e0412;
+  --dusk: #241030;
+  --dusk-2: #341745;
+  --rule: #5a2a70;
+  --ink: #fff0fb;
+  --muted: #d8b3e6;
+  --lantern: #ff2e4d;
+  --lantern-deep: #9e0f25;
+  --lantern-ink: #fff0f3;
+  --rose: #ff2e4d;
+  --accent: #ffd23f;
+  --paper: #fff8e7;
+  --paper-ink: #2a0b33;
+  --chip: #341745;
+  --display: "Bungee", "Lalezar", sans-serif;
+}
+
+html[lang="ar"][data-game="taboo"] {
+  --display: "Lalezar", sans-serif;
+}
+
+html[data-game="taboo"] .turn-card {
+  border-radius: 14px;
+  box-shadow: 0 0 0 4px #ffd23f, 0 0 34px rgba(255, 210, 63, 0.35);
+}
+
+html[data-game="taboo"] .banned {
+  border-top: 3px solid #ff2e4d;
+  color: #c4122f;
+}
+
+html[data-game="taboo"] .btn-primary,
+html[data-game="taboo"] .btn-got {
+  border-radius: 999px;
+}
+
+/* Act it out: a silent film. Black and white, intertitle cards. */
+html[data-game="charades"] {
+  --ground:
+    radial-gradient(circle at 30% 40%, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px) 0 0 / 5px 5px,
+    radial-gradient(130% 80% at 50% 40%, #2b2a27 0%, #121110 70%, #050505 100%);
+  --night: #0e0d0c;
+  --bar: #0e0d0c;
+  --dusk: #1d1c1a;
+  --dusk-2: #2c2a27;
+  --rule: #55514a;
+  --ink: #f1ece0;
+  --muted: #bdb6a6;
+  --lantern: #f1ece0;
+  --lantern-deep: #8c867a;
+  --lantern-ink: #0e0d0c;
+  --paper: #0e0d0c;
+  --paper-ink: #f1ece0;
+  --accent: #f1ece0;
+  --chip: #2c2a27;
+  --display: "Limelight", "Reem Kufi Variable", serif;
+}
+
+html[lang="ar"][data-game="charades"] {
+  --display: "Reem Kufi Variable", serif;
+}
+
+html[data-game="charades"] .app {
+  padding-inline: 34px;
+}
+
+html[data-game="charades"] .turn-card {
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 3px #0e0d0c, inset 0 0 0 5px #f1ece0, 0 18px 30px rgba(0, 0, 0, 0.6);
+  background: #0e0d0c;
+}
+
+html[data-game="charades"] .scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 90% at 50% 45%, transparent 50%, rgba(0, 0, 0, 0.7) 100%);
+}
+
+/* Draw relay: a sketchbook on a desk. */
+html[data-game="draw"] {
+  --ground:
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(180deg, #1c3d63 0%, #142b47 100%);
+  --night: #142b47;
+  --bar: #142b47;
+  --dusk: rgba(10, 24, 42, 0.65);
+  --dusk-2: #24476f;
+  --rule: #3e6795;
+  --ink: #f3f8ff;
+  --muted: #b5cbe6;
+  --lantern: #ffcf3f;
+  --lantern-deep: #b38a10;
+  --lantern-ink: #1d2433;
+  --paper: #fffef9;
+  --paper-ink: #1d2433;
+  --accent: #ffcf3f;
+  --chip: #24476f;
+  --display: "Kalam", "Marhey Variable", cursive;
+}
+
+html[lang="ar"][data-game="draw"] {
+  --display: "Marhey Variable", sans-serif;
+}
+
+html[data-game="draw"] .turn-card {
+  border-radius: 6px;
+  transform: rotate(-0.6deg);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.35);
+}
+
+/* =====================================================================
+   Group feud: a TV game show board. Blue lights, gold-framed tiles.
+   ===================================================================== */
+
+html[data-game="feud"] {
+  --ground: radial-gradient(130% 70% at 50% 0%, #0d3a8a 0%, #071c4d 55%, #040f2b 100%);
+  --night: #040f2b;
+  --bar: #040f2b;
+  --dusk: #0b2563;
+  --dusk-2: #12317c;
+  --rule: #2f58b5;
+  --ink: #f2f7ff;
+  --muted: #b3c8f2;
+  --lantern: #ffc928;
+  --lantern-deep: #a87f00;
+  --lantern-ink: #1a1400;
+  --paper: #fff6d8;
+  --paper-ink: #0b1d4a;
+  --accent: #ffc928;
+  --chip: #12317c;
+  --display: "Changa Variable", "Baloo Bhaijaan 2 Variable", sans-serif;
+}
+
+html[data-game="feud"] .feud-board {
+  padding: 10px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #c99a1e, #8a6408);
+  box-shadow: 0 0 0 3px #ffe08a inset, 0 20px 40px rgba(0, 0, 0, 0.45), 0 0 50px rgba(79, 179, 255, 0.25);
+}
+
+html[data-game="feud"] .feud-tile {
+  border-radius: 6px;
+  background: linear-gradient(180deg, #1a4bb8, #0b2a78);
+  border: 0;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.12);
+  font-weight: 700;
+}
+
+html[data-game="feud"] .feud-tile.is-open {
+  background: linear-gradient(180deg, #fff6d8, #f3dc96);
+  color: #0b1d4a;
+}
+
+html[data-game="feud"] .feud-rank {
+  background: #071c4d;
+  color: #ffc928;
+  box-shadow: inset 0 0 0 2px #ffc928;
+  font-family: var(--display);
+}
+
+html[data-game="feud"] .feud-question {
+  font-family: var(--display);
+  font-weight: 800;
+  text-transform: none;
+}
+
+/* ---------- Bulbs and beams (quiz show, game show) ---------- */
+
+.sc-bulb {
+  fill: #ffe7a0;
+  animation: bulb 1s steps(1) infinite;
+}
+
+@keyframes bulb {
+  50% {
+    fill: #7a5a1a;
+  }
+}
+
+.sc-beam {
+  transform-origin: 40px 0;
+  animation: beam 6s ease-in-out infinite alternate;
+}
+
+.sc-beam-2 {
+  transform-origin: 360px 0;
+  animation-delay: -3s;
+}
+
+@keyframes beam {
+  from {
+    transform: rotate(-8deg);
+  }
+  to {
+    transform: rotate(8deg);
+  }
+}
+
+.sc-lantern rect {
+  animation: lantern-glow 3s ease-in-out infinite alternate;
+}
+
+@keyframes lantern-glow {
+  to {
+    opacity: 0.65;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-bulb,
+  .sc-beam,
+  .sc-lantern rect {
+    animation: none;
+  }
+}

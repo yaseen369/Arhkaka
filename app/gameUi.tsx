@@ -7,6 +7,7 @@ import type { ClientMsg, GameAction, Points, PublicPlayer, RoomView, ServerMsg, 
 import { Avatar, Countdown } from "./components";
 import { GameMark } from "./gameMarks";
 import { HowToSheet } from "./HowToPlay";
+import { Scene } from "./scenes";
 import { useT, type StringKey } from "./i18n";
 
 export interface GameProps {
@@ -53,7 +54,16 @@ export function GameHeader({
   const playing = state.game && !("results" in state.game && state.game.results);
   const id = state.game?.id ?? "imposter";
   const [how, setHow] = useState(false);
-  // Each game has its own colours (see "Each game's own look" in styles.css).
+  // Each game has its own world: colours, type and materials in themes.css,
+  // and a background scene (scenes.tsx). The phase lets a game change with it
+  // (Werewolf's night and day).
+  const phase = (state.game as { phase?: string } | null)?.phase;
+  useEffect(() => {
+    if (phase) document.documentElement.dataset.phase = phase;
+    return () => {
+      delete document.documentElement.dataset.phase;
+    };
+  }, [phase]);
   useEffect(() => {
     document.documentElement.dataset.game = id;
     return () => {
@@ -62,6 +72,7 @@ export function GameHeader({
   }, [id]);
   return (
     <header className="game-head">
+      <Scene id={id} phase={phase} />
       <div className="game-head-row">
         <GameMark id={id} />
         <span className="game-round">

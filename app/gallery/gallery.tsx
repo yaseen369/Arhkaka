@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import "@fontsource-variable/baloo-bhaijaan-2";
 import "@fontsource-variable/rubik";
 import "../styles.css";
+import "../themes.css";
 import type { Lang, RoomView } from "../../shared/types";
 import { LangContext, makeT } from "../i18n";
 import { GameScreen } from "../screens/games";
