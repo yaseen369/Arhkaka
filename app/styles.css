@@ -2747,6 +2747,16 @@ input[aria-invalid="true"] {
     padding: 6px;
   }
 
+  .spy-team-label {
+    font-size: 0.6rem;
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .spy-team-num {
+    font-size: 2rem;
+  }
+
   .spy-team-people li {
     font-size: 0.72rem;
   }
