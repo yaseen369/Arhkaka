@@ -54,13 +54,14 @@ function named(state: RoomView, lang: Lang): RoomView {
 }
 
 function One({ id }: { id: string }) {
-  const [key, ui, viewer] = id.split("~");
+  const [key, ui, viewer, shell] = id.split("~");
   const lang = (ui === "ar" ? "ar" : "en") as Lang;
   const t = useMemo(() => makeT(lang), [lang]);
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-  }, [lang]);
+    if (shell) document.documentElement.dataset.shell = shell;
+  }, [lang, shell]);
   const list = ALL[key];
   const noop = () => {};
   const listen = () => () => {};
@@ -106,7 +107,7 @@ function Index() {
   const [only, setOnly] = useState(q.get("f") ?? "");
   return (
     <main style={{ padding: 16, color: "#fff", fontFamily: "system-ui" }}>
-      <h1 style={{ fontSize: 22 }}>Sahra screens</h1>
+      <h1 style={{ fontSize: 22 }}>Arhakaka screens</h1>
       <p>
         Interface:{" "}
         {(["auto", "en", "ar"] as const).map((u) => (
@@ -127,7 +128,7 @@ function Index() {
                 <figcaption style={{ fontSize: 12 }}>
                   {k} · viewer {v}
                 </figcaption>
-                <iframe title={k} src={`#${k}~${lang}~${v}`} width={390} height={Number(q.get("h")) || 780} style={{ border: "1px solid #555", borderRadius: 12 }} />
+                <iframe title={k} src={`#${k}~${lang}~${v}${q.get("shell") ? `~${q.get("shell")}` : ""}`} width={390} height={Number(q.get("h")) || 780} style={{ border: "1px solid #555", borderRadius: 12 }} />
               </figure>
             ));
           })}

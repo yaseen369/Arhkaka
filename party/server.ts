@@ -608,7 +608,7 @@ function withLinkPreview(res: Response, url: URL): Response {
   if (code) {
     rewriter.on('meta[property="og:title"]', {
       element: (e) => {
-        e.setAttribute("content", `Join my Sahra room: ${code} · انضم لغرفتي في سهرة`);
+        e.setAttribute("content", `Join my Arhakaka room: ${code} · انضم لغرفتي في ارحكاكا`);
       },
     });
   }

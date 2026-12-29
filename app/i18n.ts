@@ -8,7 +8,7 @@ import { createContext, useContext } from "react";
 import type { Lang } from "../shared/types";
 
 const en = {
-  appName: "Sahra",
+  appName: "Arhakaka",
   switchLang: "العربية",
   tagline: "Party games on everyone's phones. Make a room, share the code, play.",
   homeGamesTitle: "{n} games for tonight",
@@ -56,7 +56,7 @@ const en = {
   room: "Room",
   shareLink: "Share link",
   linkCopied: "Link copied",
-  shareText: "Join my Sahra room. Code: {code}",
+  shareText: "Join my Arhakaka room. Code: {code}",
   players: "Players ({n}/12)",
   host: "host",
   you: "you",
@@ -602,7 +602,7 @@ const en = {
 export type StringKey = keyof typeof en;
 
 const ar: Record<StringKey, string> = {
-  appName: "سهرة",
+  appName: "ارحكاكا",
   switchLang: "English",
   tagline: "ألعاب جماعية على جوالاتكم. افتح غرفة، شارك الرمز، والعبوا.",
   homeGamesTitle: "{n} لعبة لسهرتكم",
@@ -648,7 +648,7 @@ const ar: Record<StringKey, string> = {
   room: "الغرفة",
   shareLink: "شارك الرابط",
   linkCopied: "تم نسخ الرابط",
-  shareText: "ادخل غرفتي في سهرة. الرمز: {code}",
+  shareText: "ادخل غرفتي في ارحكاكا. الرمز: {code}",
   players: "اللاعبون ({n} من 12)",
   host: "المضيف",
   you: "أنت",

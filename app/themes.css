@@ -358,7 +358,7 @@ html[data-game="bluff"] .fact {
 
 /* A masthead line above the fact. */
 html[data-game="bluff"] .fact::before {
-  content: "SAHRA TIMES · سهرة تايمز";
+  content: "ARHAKAKA TIMES · ارحكاكا تايمز";
   position: absolute;
   inset: 12px 18px auto;
   padding-bottom: 6px;
@@ -1098,8 +1098,21 @@ body:has(.scene-home)::before {
 }
 
 body:has(.scene-home) {
-  background: linear-gradient(180deg, #17132f 0%, #221c48 55%, #1b1638 100%);
+  background: var(--sh-bg, linear-gradient(180deg, #17132f 0%, #221c48 55%, #1b1638 100%));
   background-attachment: fixed;
+}
+
+.scene-home .sc-houses {
+  fill: var(--sh-house, #16122c);
+}
+
+.scene-home .sc-wire {
+  stroke: var(--sh-wire, #5d538f);
+}
+
+.scene-home .sc-windows {
+  fill: var(--sh-window, #ffc94a);
+  opacity: 0.8;
 }
 
 .scene-home .sc-stars circle {
@@ -1116,12 +1129,12 @@ body:has(.scene-home) {
 }
 
 .wordmark {
-  background: linear-gradient(180deg, #ffe08a 10%, #ffc94a 55%, #f39a3d 100%);
+  background: var(--sh-word, linear-gradient(180deg, #ffe08a 10%, #ffc94a 55%, #f39a3d 100%));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   text-shadow: none;
-  filter: drop-shadow(0 0 28px rgba(255, 201, 74, 0.35));
+  filter: drop-shadow(0 0 28px var(--sh-glow, rgba(255, 201, 74, 0.35)));
 }
 
 .wordmark-other {
@@ -1129,7 +1142,7 @@ body:has(.scene-home) {
   font-family: var(--display);
   font-weight: 700;
   font-size: var(--step-2);
-  color: #ffe9b0;
+  color: var(--sh-title, #ffe9b0);
   opacity: 0.75;
 }
 
@@ -1139,9 +1152,9 @@ body:has(.scene-home) {
   gap: 16px;
   padding: 18px 16px 20px;
   border-radius: 24px;
-  background: rgba(31, 26, 61, 0.78);
-  border: 1px solid rgba(255, 233, 176, 0.14);
-  box-shadow: 0 24px 50px rgba(6, 4, 20, 0.5);
+  background: var(--sh-card, rgba(31, 26, 61, 0.78));
+  border: 1px solid var(--sh-card-edge, rgba(255, 233, 176, 0.14));
+  box-shadow: 0 24px 50px var(--sh-shadow, rgba(6, 4, 20, 0.5));
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
@@ -1158,7 +1171,7 @@ body:has(.scene-home) {
   font-weight: 800;
   font-size: var(--step-2);
   text-align: center;
-  color: #ffe9b0;
+  color: var(--sh-title, #ffe9b0);
 }
 
 .home-game-list {
@@ -1525,4 +1538,90 @@ html[data-game="wave"] .btn-bet {
   position: absolute;
   top: max(8px, env(safe-area-inset-top));
   inset-inline-start: 4px;
+}
+
+/* =====================================================================
+   Colour directions for the app's own screens (home, lobby). Each one sets
+   the shared colours; the games keep their own looks.
+   ===================================================================== */
+
+/* Sand and clay: a bright afternoon among Sudanese mud-brick houses. */
+html[data-shell="sand"]:not([data-game]) {
+  --night: #f4e4c4;
+  --dusk: #fff7e6;
+  --dusk-2: #e7cfa3;
+  --rule: #d9bd8e;
+  --ink: #2c1a0e;
+  --muted: #7d5c3f;
+  --lantern: #c4532b;
+  --lantern-deep: #9c3b1c;
+  --lantern-ink: #fff8ee;
+  --rose: #c43d4f;
+  --rose-deep: #9b2a3a;
+  --mint: #2f8f6b;
+  --sky: #2f6fa8;
+  --sh-bg: linear-gradient(180deg, #fbefd6 0%, #f3dcb2 60%, #e9c995 100%);
+  --sh-house: #c98e5b;
+  --sh-wire: #a97b52;
+  --sh-window: #7a4a26;
+  --sh-word: linear-gradient(180deg, #d8612f 10%, #b5431f 60%, #8c3216 100%);
+  --sh-glow: rgba(196, 83, 43, 0.18);
+  --sh-title: #8c3216;
+  --sh-card: rgba(255, 250, 238, 0.92);
+  --sh-card-edge: rgba(140, 50, 22, 0.16);
+  --sh-shadow: rgba(120, 70, 30, 0.18);
+}
+
+html[data-shell="sand"]:not([data-game]) .scene-home .sc-stars,
+html[data-shell="sand"]:not([data-game]) .sc-moon-top {
+  display: none;
+}
+
+/* Nile night: deep river green with gold. */
+html[data-shell="nile"]:not([data-game]) {
+  --night: #0d2a26;
+  --dusk: #15403a;
+  --dusk-2: #1f5249;
+  --rule: #2c665b;
+  --ink: #f1f6ee;
+  --muted: #a7c6b9;
+  --lantern: #f0b94a;
+  --lantern-deep: #c98d1c;
+  --lantern-ink: #241800;
+  --rose: #ff7b5c;
+  --rose-deep: #d9573a;
+  --sh-bg: linear-gradient(180deg, #08201d 0%, #0f322d 55%, #0a2522 100%);
+  --sh-house: #061a17;
+  --sh-wire: #3e6f63;
+  --sh-window: #f0b94a;
+  --sh-title: #f6dfa2;
+  --sh-card: rgba(13, 42, 38, 0.86);
+  --sh-card-edge: rgba(240, 185, 74, 0.18);
+  --sh-shadow: rgba(0, 10, 8, 0.5);
+}
+
+/* Charcoal and coral: dark and modern, one warm colour. */
+html[data-shell="coral"]:not([data-game]) {
+  --night: #141518;
+  --dusk: #22242a;
+  --dusk-2: #2f3239;
+  --rule: #3c3f48;
+  --ink: #f6f6f8;
+  --muted: #a4a7b0;
+  --lantern: #ff6a4d;
+  --lantern-deep: #d8482c;
+  --lantern-ink: #ffffff;
+  --rose: #ff4d7d;
+  --rose-deep: #d9305e;
+  --mint: #3fe0b1;
+  --sh-bg: linear-gradient(180deg, #0f1012 0%, #17181c 60%, #111214 100%);
+  --sh-house: #08090a;
+  --sh-wire: #43464f;
+  --sh-window: #ff6a4d;
+  --sh-word: linear-gradient(180deg, #ff9a6b 10%, #ff6a4d 55%, #e2412c 100%);
+  --sh-glow: rgba(255, 106, 77, 0.3);
+  --sh-title: #ffd2c4;
+  --sh-card: rgba(26, 27, 31, 0.9);
+  --sh-card-edge: rgba(255, 255, 255, 0.08);
+  --sh-shadow: rgba(0, 0, 0, 0.55);
 }

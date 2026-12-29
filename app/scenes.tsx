@@ -349,19 +349,19 @@ export function CourtyardArt() {
       <svg className="scene-art" viewBox="0 0 400 860" preserveAspectRatio="xMidYMax slice">
         <Stars n={60} seed={3} h={60} />
         {/* courtyard lights strung between the houses */}
-        <path d="M70 664 Q 200 712 330 676" fill="none" stroke="#5d538f" strokeWidth="1.5" />
+        <path className="sc-wire" d="M70 664 Q 200 712 330 676" fill="none" strokeWidth="1.5" />
         {[96, 136, 176, 216, 256, 296].map((x, i) => {
           const tt = (x - 70) / 260;
           const y = (1 - tt) * (1 - tt) * 664 + 2 * (1 - tt) * tt * 712 + tt * tt * 676 + 2;
           return (
             <g key={x} className="sc-lantern" style={{ animationDelay: `${i * 0.4}s` }}>
-              <path d={`M${x} ${y - 4} v 4`} stroke="#5d538f" strokeWidth="1.5" />
+              <path className="sc-wire" d={`M${x} ${y - 4} v 4`} strokeWidth="1.5" />
               <rect x={x - 5} y={y} width="10" height="13" rx="4" fill={i % 2 ? "#ffc94a" : "#ff8f6b"} />
             </g>
           );
         })}
         {/* houses, dome, palms */}
-        <g fill="#16122c">
+        <g className="sc-houses">
           <path d="M0 860 V 720 h 90 v -30 h 70 v 40 h 40 v 160 z" />
           <path d="M190 860 V 700 h 50 v -16 a 34 34 0 0 1 68 0 v 16 h 30 v 160 z" />
           <rect x="268" y="640" width="12" height="20" />
@@ -369,7 +369,7 @@ export function CourtyardArt() {
           <path d="M60 860 c 6 -80 4 -150 -4 -210 l 6 0 c 10 60 12 130 6 210 z" />
           <path d="M59 652 c -30 -10 -50 4 -62 20 c 24 -16 44 -14 62 -12 c -18 -18 -40 -26 -64 -20 c 30 -6 50 2 66 14 c -4 -24 -18 -40 -38 -48 c 26 4 40 22 44 44 c 10 -22 28 -34 52 -34 c -22 8 -36 24 -46 44 c 22 -12 46 -12 64 0 c -24 -6 -44 0 -62 10 z" />
         </g>
-        <g fill="#ffc94a" opacity="0.8">
+        <g className="sc-windows">
           <rect x="110" y="740" width="10" height="14" rx="2" />
           <rect x="230" y="730" width="10" height="14" rx="2" />
           <rect x="356" y="770" width="10" height="14" rx="2" />

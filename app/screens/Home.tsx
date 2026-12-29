@@ -56,7 +56,7 @@ export function Home({
       <header className="home-hero">
         <h1 className="wordmark">{t("appName")}</h1>
         <p className="wordmark-other" lang={lang === "ar" ? "en" : "ar"} aria-hidden="true">
-          {lang === "ar" ? "Sahra" : "سهرة"}
+          {lang === "ar" ? "Arhakaka" : "ارحكاكا"}
         </p>
         <p className="tagline">{t("tagline")}</p>
       </header>
