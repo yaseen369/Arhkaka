@@ -306,7 +306,8 @@ function GameShow() {
   );
 }
 
-const SCENES: Partial<Record<GameId, (p: { phase?: string }) => ReactElement>> = {
+/** Every game's scene art (exported for the preview images in scripts/). */
+export const SCENES: Partial<Record<GameId, (p: { phase?: string }) => ReactElement>> = {
   imposter: Masquerade,
   friends: Corkboard,
   bluff: Newsroom,
@@ -338,6 +339,14 @@ export function NightCourtyard() {
   if (typeof document === "undefined") return null;
   return createPortal(
     <div className="scene scene-home" aria-hidden="true">
+      <CourtyardArt />
+    </div>,
+    document.body,
+  );
+}
+
+export function CourtyardArt() {
+  return (
       <svg className="scene-art" viewBox="0 0 400 860" preserveAspectRatio="xMidYMax slice">
         <defs>
           <radialGradient id="sc-hmoon" cx="50%" cy="50%" r="50%">
@@ -374,7 +383,5 @@ export function NightCourtyard() {
           <rect x="356" y="770" width="10" height="14" rx="2" />
         </g>
       </svg>
-    </div>,
-    document.body,
   );
 }

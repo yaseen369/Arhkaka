@@ -1,5 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { useT } from "../i18n";
+import { GAME_IDS, MIN_PLAYERS, isTeamGame, type GameId } from "../../shared/types";
+import { GameMark } from "../gameMarks";
+import { HowToSheet } from "../HowToPlay";
+import { useT, type StringKey } from "../i18n";
+import { NightCourtyard } from "../scenes";
 
 /** Convert Arabic-Indic digits to 0–9 and keep only digits. */
 function cleanCode(raw: string): string {
@@ -25,7 +29,8 @@ export function Home({
   onJoin: (name: string, code: string) => void;
   onContact: () => void;
 }) {
-  const { t } = useT();
+  const { t, lang } = useT();
+  const [how, setHow] = useState<GameId | null>(null);
   const [name, setName] = useState(initialName);
   const [code, setCode] = useState(initialCode);
   const [nameError, setNameError] = useState(false);
@@ -47,11 +52,16 @@ export function Home({
 
   return (
     <main className="screen home">
+      <NightCourtyard />
       <header className="home-hero">
         <h1 className="wordmark">{t("appName")}</h1>
+        <p className="wordmark-other" lang={lang === "ar" ? "en" : "ar"} aria-hidden="true">
+          {lang === "ar" ? "Sahra" : "سهرة"}
+        </p>
         <p className="tagline">{t("tagline")}</p>
       </header>
 
+      <section className="home-card">
       <div className="field">
         <label htmlFor="name">{t("yourName")}</label>
         <input
@@ -111,6 +121,31 @@ export function Home({
           {error}
         </p>
       )}
+      </section>
+
+      {!initialCode && (
+        <section className="home-games" aria-labelledby="home-games-title">
+          <h2 id="home-games-title" className="home-games-title">
+            {t("homeGamesTitle", { n: GAME_IDS.length })}
+          </h2>
+          <ul className="home-game-list">
+            {GAME_IDS.map((id) => (
+              <li key={id}>
+                <button type="button" className={`home-game g-${id}`} onClick={() => setHow(id)}>
+                  <GameMark id={id} />
+                  <span className="home-game-name">{t(`game_${id}` as StringKey)}</span>
+                  <span className="home-game-desc">{t(`desc_${id}` as StringKey)}</span>
+                  <span className="home-game-meta">
+                    {isTeamGame(id) ? t("homeTeams") : t("minPlayers", { n: MIN_PLAYERS[id] })}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="home-steps">{t("homeSteps")}</p>
+        </section>
+      )}
+      {how && <HowToSheet id={how} onClose={() => setHow(null)} />}
 
       <footer className="home-foot">
         <button type="button" className="btn-link" onClick={onContact}>

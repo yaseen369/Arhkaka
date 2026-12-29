@@ -71,5 +71,11 @@ export async function run() {
   }
   check(repeats === 0, "no question repeats within a session");
 
+  console.log("\nThe evening so far");
+  const night = host.state.night;
+  check(night.rounds.friends === game(host).round, "every finished round is counted for tonight's summary");
+  check(Object.values(night.wins).reduce((a, b) => a + b, 0) > 0, "round wins are counted");
+  check(night.best && night.best.game === "friends" && night.best.points > 0, "the best single round is remembered");
+
   closeAll([lina, omar]);
 }

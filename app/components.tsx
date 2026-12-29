@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import qrcode from "qrcode-generator";
 import type { PublicPlayer } from "../shared/types";
 import { sfx, useChange } from "./fx";
 
@@ -166,4 +167,23 @@ export function Segmented<T extends string | number>({
 
 export function nameOf(players: PublicPlayer[], id: string | null | undefined): string {
   return players.find((p) => p.id === id)?.name ?? "?";
+}
+
+/** A QR code as a crisp SVG (dark squares on white, with the quiet border scanners need). */
+export function QrCode({ text, label }: { text: string; label: string }) {
+  const path = useMemo(() => {
+    const qr = qrcode(0, "M");
+    qr.addData(text);
+    qr.make();
+    const n = qr.getModuleCount();
+    let d = "";
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + 4} ${r + 4}h1v1h-1z`;
+    return { d, size: n + 8 };
+  }, [text]);
+  return (
+    <svg className="qr" viewBox={`0 0 ${path.size} ${path.size}`} role="img" aria-label={label} shapeRendering="crispEdges">
+      <rect width={path.size} height={path.size} fill="#fff" />
+      <path d={path.d} fill="#111" />
+    </svg>
+  );
 }

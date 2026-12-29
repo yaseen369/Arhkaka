@@ -9,6 +9,7 @@ import { VoiceButtons } from "./VoiceChat";
 import { useVoice } from "./voice";
 import { setMuted, sfx, unlockAudio, useMuted } from "./fx";
 import { useGameFx } from "./useGameFx";
+import { useWakeLock } from "./useWakeLock";
 import { Toast } from "./components";
 import { LangContext, browserLang, makeT, type StringKey } from "./i18n";
 import { Home } from "./screens/Home";
@@ -99,6 +100,7 @@ export function App() {
   const voice = useVoice(session ? state : null, send, listen);
   const muted = useMuted();
   useGameFx(session ? state : null);
+  useWakeLock(!!session && !!state);
 
   // A new game (or going back to the lobby) starts at the top of the page, not
   // wherever the long lobby list was scrolled to.

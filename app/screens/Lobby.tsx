@@ -18,14 +18,17 @@ import {
   type RoomView,
   type TeamId,
 } from "../../shared/types";
-import { Avatar, Segmented, nameOf } from "../components";
+import { Avatar, QrCode, Segmented, nameOf } from "../components";
 import { GameMark } from "../gameMarks";
 import { HowToSheet } from "../HowToPlay";
 import { useT, type StringKey } from "../i18n";
+import { NightCourtyard } from "../scenes";
 
 export function Lobby({ state, send, signedIn = false }: { state: RoomView; send: (m: ClientMsg) => void; signedIn?: boolean }) {
   const { t } = useT();
   const [copied, setCopied] = useState(false);
+  const [showQr, setShowQr] = useState(false);
+  const roomUrl = `${window.location.origin}/?room=${state.code}`;
   const [how, setHow] = useState(false);
   const [friendNote, setFriendNote] = useState<Record<string, string>>({});
   const me = state.players.find((p) => p.id === state.you);
@@ -41,7 +44,7 @@ export function Lobby({ state, send, signedIn = false }: { state: RoomView; send
   const set = (s: Partial<RoomSettings>) => send({ type: "settings", settings: s });
 
   const share = async () => {
-    const url = `${window.location.origin}/?room=${state.code}`;
+    const url = roomUrl;
     const text = t("shareText", { code: state.code });
     try {
       if (navigator.share) {
@@ -62,6 +65,7 @@ export function Lobby({ state, send, signedIn = false }: { state: RoomView; send
 
   return (
     <main className="screen lobby">
+      <NightCourtyard />
       <section className="room-code" aria-label={t("room")}>
         <p className="room-code-label">{t("room")}</p>
         <p className="room-code-digits" dir="ltr">
@@ -69,10 +73,23 @@ export function Lobby({ state, send, signedIn = false }: { state: RoomView; send
             <span key={i}>{d}</span>
           ))}
         </p>
-        <button type="button" className="btn btn-quiet" onClick={share}>
-          {copied ? t("linkCopied") : t("shareLink")}
-        </button>
+        <div className="room-code-actions">
+          <button type="button" className="btn btn-quiet" onClick={share}>
+            {copied ? t("linkCopied") : t("shareLink")}
+          </button>
+          <button type="button" className="btn btn-quiet" aria-expanded={showQr} onClick={() => setShowQr((v) => !v)}>
+            {showQr ? t("qrHide") : t("qrShow")}
+          </button>
+        </div>
+        {showQr && (
+          <figure className="room-qr">
+            <QrCode text={roomUrl} label={t("qrLabel", { code: state.code })} />
+            <figcaption>{t("qrHint")}</figcaption>
+          </figure>
+        )}
       </section>
+
+      <NightSummary state={state} />
 
       <section className="block">
         <h2 className="block-title">{t("players", { n: online })}</h2>
@@ -450,6 +467,55 @@ function TeamsPanel({ state, send, isHost }: { state: RoomView; send: (m: Client
         ))}
       </div>
       {isHost && <p className="setting-hint">{t("teamsHint")}</p>}
+    </section>
+  );
+}
+
+/** The evening so far: a podium and a few awards, once at least one round was played. */
+function NightSummary({ state }: { state: RoomView }) {
+  const { t } = useT();
+  const night = state.night;
+  const rounds = Object.values(night?.rounds ?? {}).reduce((a, b) => a + (b ?? 0), 0);
+  if (!night || rounds === 0) return null;
+  const name = (id: string) => nameOf(state.players, id);
+  const podium = [...state.players].filter((p) => p.score > 0).sort((a, b) => b.score - a.score).slice(0, 3);
+  const [topWinner] = Object.entries(night.wins).sort((a, b) => b[1] - a[1]);
+  const [favourite] = (Object.entries(night.rounds) as [GameId, number][]).sort((a, b) => b[1] - a[1]);
+  const awards: { key: string; title: string; who: string; what: string }[] = [];
+  if (podium[0]) awards.push({ key: "star", title: t("awardStar"), who: podium[0].name, what: t("awardPoints", { n: podium[0].score }) });
+  if (topWinner && topWinner[1] > 1) awards.push({ key: "wins", title: t("awardWins"), who: name(topWinner[0]), what: t("awardWinsN", { n: topWinner[1] }) });
+  if (night.best && night.best.points > 0)
+    awards.push({ key: "best", title: t("awardBest"), who: name(night.best.id), what: t("awardBestWhat", { n: night.best.points, game: t(`game_${night.best.game}` as StringKey) }) });
+  if (favourite) awards.push({ key: "fav", title: t("awardFavourite"), who: t(`game_${favourite[0]}` as StringKey), what: t("awardRounds", { n: favourite[1] }) });
+  return (
+    <section className="block night" aria-labelledby="night-title">
+      <h2 id="night-title" className="block-title">
+        {t("nightTitle")}
+        <span className="block-aside">{t("nightRounds", { n: rounds })}</span>
+      </h2>
+      {podium.length > 0 && (
+        <ol className="podium">
+          {podium.map((p, i) => (
+            <li key={p.id} className={`podium-${i + 1}`}>
+              <Avatar player={p} size={i === 0 ? 56 : 44} />
+              <span className="podium-name">{p.name}</span>
+              <span className="podium-score">{p.score}</span>
+              <span className="podium-step" aria-hidden="true">
+                {i + 1}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <ul className="awards">
+        {awards.map((a) => (
+          <li key={a.key} className={`award award-${a.key}`}>
+            <span className="award-title">{a.title}</span>
+            <span className="award-who">{a.who}</span>
+            <span className="award-what">{a.what}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

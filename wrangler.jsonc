@@ -7,7 +7,8 @@
   "main": "party/server.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
-  "assets": { "directory": "./public", "binding": "ASSETS" },
+  // The home page goes through the Worker first, to fill in its link-preview tags.
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/", "/index.html"] },
   "durable_objects": {
     "bindings": [{ "name": "Main", "class_name": "Main" }]
   },

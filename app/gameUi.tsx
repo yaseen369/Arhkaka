@@ -18,6 +18,24 @@ export interface GameProps {
   listen: (fn: (msg: ServerMsg) => void) => () => void;
 }
 
+/** Games this phone has already played (for the first-time how-to line). */
+const SEEN_KEY = "sahra.seenGames";
+function seenGames(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]") as string[];
+  } catch {
+    return [];
+  }
+}
+function rememberSeen(id: string) {
+  try {
+    const seen = seenGames();
+    if (!seen.includes(id)) localStorage.setItem(SEEN_KEY, JSON.stringify([...seen, id]));
+  } catch {
+    /* storage blocked: the line shows again next time, no harm */
+  }
+}
+
 /** Send a move for the current game. */
 export function useAct(send: (m: ClientMsg) => void) {
   return (action: GameAction) => send({ type: "game", action });
@@ -54,6 +72,16 @@ export function GameHeader({
   const playing = state.game && !("results" in state.game && state.game.results);
   const id = state.game?.id ?? "imposter";
   const [how, setHow] = useState(false);
+  const [firstTime, setFirstTime] = useState(() => !seenGames().includes(id));
+  const markSeen = () => {
+    setFirstTime(false);
+    rememberSeen(id);
+  };
+  // Once a round of this game has been played to the end, it isn't new any more.
+  const finished = !!state.game && "results" in state.game && !!state.game.results;
+  useEffect(() => {
+    if (finished) rememberSeen(id);
+  }, [finished, id]);
   // Each game has its own world: colours, type and materials in themes.css,
   // and a background scene (scenes.tsx). The phase lets a game change with it
   // (Werewolf's night and day).
@@ -91,6 +119,24 @@ export function GameHeader({
           </button>
         </span>
       </div>
+      {firstTime && !finished && (
+        <div className="first-time" role="note">
+          <p>{t("firstTimeLine", { game: t(`game_${id}` as StringKey) })}</p>
+          <button
+            type="button"
+            className="btn btn-primary btn-small"
+            onClick={() => {
+              setHow(true);
+              markSeen();
+            }}
+          >
+            {t("firstTimeShow")}
+          </button>
+          <button type="button" className="btn-link first-time-close" aria-label={t("contactClose")} onClick={markSeen}>
+            ✕
+          </button>
+        </div>
+      )}
       {how && <HowToSheet id={id} onClose={() => setHow(false)} />}
       {extra}
       <Countdown deadline={deadline} offset={clockOffset} />

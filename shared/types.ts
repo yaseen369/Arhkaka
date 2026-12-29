@@ -549,6 +549,13 @@ export type GameView =
   | FeudView
   | EstatesView;
 
+/** The evening so far in this room: rounds per game, round wins, the best single round. */
+export interface NightStats {
+  rounds: Partial<Record<GameId, number>>;
+  wins: Record<string, number>;
+  best: { id: string; game: GameId; points: number } | null;
+}
+
 export interface RoomView {
   code: string;
   you: string;
@@ -563,6 +570,7 @@ export interface RoomView {
   game: GameView | null; // null while in the lobby
   /** Who is in the room's voice chat, and whether they muted themselves. */
   voice: VoiceMember[];
+  night: NightStats;
 }
 
 export interface VoiceMember {

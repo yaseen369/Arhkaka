@@ -25,6 +25,7 @@ import {
   type ClientMsg,
   type ErrorCode,
   type ImposterMode,
+  type NightStats,
   type Lang,
   type PublicPlayer,
   type RoomSettings,
@@ -91,6 +92,7 @@ export class Main extends Server<Env> {
   teams: Record<string, TeamId> = {};
   teamScores: TeamPoints = [0, 0];
   kicked = new Set<string>();
+  night: NightStats = { rounds: {}, wins: {}, best: null };
   /** Voice chat: who is in it (by player id), and whether they're muted. */
   voice = new Map<string, { muted: boolean }>();
   /** Voice members whose phone dropped off: removed after VOICE_GRACE_MS unless they come back. */
@@ -340,6 +342,7 @@ export class Main extends Server<Env> {
     this.teams = {};
     this.teamScores = [0, 0];
     this.kicked.clear();
+    this.night = { rounds: {}, wins: {}, best: null };
     this.settings = { ...DEFAULT_SETTINGS };
   }
 
@@ -431,6 +434,14 @@ export class Main extends Server<Env> {
     const game = this.game;
     if (!game?.finished || this.savedRound === game) return;
     this.savedRound = game;
+    const anyoneHere = [...this.players.keys()][0];
+    if (anyoneHere) {
+      this.night.rounds[game.id] = (this.night.rounds[game.id] ?? 0) + 1;
+      for (const r of roundResults(game.view(anyoneHere), this.teams)) {
+        if (r.won) this.night.wins[r.playerId] = (this.night.wins[r.playerId] ?? 0) + 1;
+        if (!isTeamGame(game.id) && r.points > (this.night.best?.points ?? 0)) this.night.best = { id: r.playerId, game: game.id, points: r.points };
+      }
+    }
     const secret = this.env.SUPABASE_SECRET_KEY;
     if (!secret) return;
     const anyone = [...this.players.keys()][0];
@@ -474,6 +485,7 @@ export class Main extends Server<Env> {
       settings: this.settings,
       serverNow: Date.now(),
       game: this.game ? this.game.view(playerId) : null,
+      night: this.night,
       voice: [...this.voice].map(([id, v]) => ({ id, muted: v.muted, ...(this.players.get(id)?.connected ? {} : { away: true }) })),
     };
   }
@@ -576,9 +588,40 @@ async function iceServers(env: Env): Promise<Response> {
   return new Response(body, { headers });
 }
 
+/**
+ * Link previews (WhatsApp, iMessage...) need full addresses, and a shared room
+ * link reads better with its code: fill those in on the way out.
+ */
+function withLinkPreview(res: Response, url: URL): Response {
+  const code = /^\d{4}$/.test(url.searchParams.get("room") ?? "") ? url.searchParams.get("room") : null;
+  const rewriter = new HTMLRewriter()
+    .on('meta[property="og:image"]', {
+      element: (e) => {
+        e.setAttribute("content", `${url.origin}/og.png`);
+      },
+    })
+    .on("head", {
+      element: (e) => {
+        e.append(`<meta property="og:url" content="${url.origin}${code ? `/?room=${code}` : "/"}" />`, { html: true });
+      },
+    });
+  if (code) {
+    rewriter.on('meta[property="og:title"]', {
+      element: (e) => {
+        e.setAttribute("content", `Join my Sahra room: ${code} · انضم لغرفتي في سهرة`);
+      },
+    });
+  }
+  return rewriter.transform(res);
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (new URL(request.url).pathname === "/api/turn") return iceServers(env);
-    return (await routePartykitRequest(request, env)) ?? env.ASSETS.fetch(request);
+    const url = new URL(request.url);
+    if (url.pathname === "/api/turn") return iceServers(env);
+    const room = await routePartykitRequest(request, env);
+    if (room) return room;
+    const res = await env.ASSETS.fetch(request);
+    return res.headers.get("content-type")?.includes("text/html") ? withLinkPreview(res, url) : res;
   },
 } satisfies ExportedHandler<Env>;
