@@ -321,7 +321,12 @@ export function NightCourtyard() {
   if (typeof document === "undefined") return null;
   return createPortal(
     <div className="scene scene-home" aria-hidden="true">
-      <CourtyardArt />
+      {/* One courtyard on a phone; on a wide screen the street goes on both ways. */}
+      <div className="sc-row">
+        {[-3, -2, -1, 0, 1, 2, 3].map((i) => (
+          <CourtyardArt key={i} className={i === 0 ? "sc-mid" : i % 2 ? "sc-flip" : ""} />
+        ))}
+      </div>
       <CourtyardMoon />
     </div>,
     document.body,
@@ -344,9 +349,9 @@ function CourtyardMoon() {
   );
 }
 
-export function CourtyardArt() {
+export function CourtyardArt({ className = "" }: { className?: string }) {
   return (
-      <svg className="scene-art" viewBox="0 0 400 860" preserveAspectRatio="xMidYMax meet">
+      <svg className={`scene-art ${className}`} viewBox="0 0 400 860" preserveAspectRatio="xMidYMax meet">
         <Stars n={60} seed={3} h={60} />
         {/* courtyard lights strung between the houses */}
         <path className="sc-wire" d="M70 664 Q 200 712 330 676" fill="none" strokeWidth="1.5" />

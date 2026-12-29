@@ -1792,8 +1792,21 @@ html[data-game] .theme-toggle {
   font-weight: 800;
 }
 
-/* The courtyard keeps its size on wide screens (a laptop), and the ground runs
-   the full width under it. */
+/* The courtyard keeps its size on wide screens (a laptop): the street of
+   houses repeats both ways, and the ground runs the full width under it. */
+.scene-home .sc-row {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.scene-home .sc-row > .scene-art:not(.sc-mid) {
+  display: none;
+}
+
 .scene-home::after {
   content: "";
   position: absolute;
@@ -1804,9 +1817,18 @@ html[data-game] .theme-toggle {
 }
 
 @media (min-width: 700px) {
-  .scene-home .scene-art {
-    top: auto;
+  .scene-home .sc-row > .scene-art,
+  .scene-home .sc-row > .scene-art:not(.sc-mid) {
+    display: block;
+    position: static;
+    flex: none;
+    width: auto;
     height: min(100%, 720px);
+    aspect-ratio: 400 / 860;
+  }
+
+  .scene-home .sc-row > .sc-flip {
+    transform: scaleX(-1);
   }
 
   .scene-home::after {
