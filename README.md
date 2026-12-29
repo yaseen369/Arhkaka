@@ -1,6 +1,8 @@
-# Sahra · سهرة
+# Arhkaka · ارحكاكا
 
 Party games on everyone's phones, in Arabic and English. One person makes a room, friends join with a 4-digit code, and everyone plays on their own phone — in the same room or over a voice call.
+
+Play it at https://arhkaka.yaseen369.workers.dev/
 
 ## The games
 
@@ -55,9 +57,9 @@ npx wrangler login     # sign in to Cloudflare (free account), once
 npm run deploy         # builds the app and uploads everything
 ```
 
-You'll get an address like `https://sahra.YOUR-SUBDOMAIN.workers.dev`. Share it with friends. Change `"name"` in `wrangler.jsonc` to change the first part of that address; you can also connect your own domain in the Cloudflare dashboard.
+You'll get an address like `https://arhkaka.YOUR-SUBDOMAIN.workers.dev`. Share it with friends. Change `"name"` in `wrangler.jsonc` to change the first part of that address; you can also connect your own domain in the Cloudflare dashboard.
 
-(Sahra used to run on PartyKit's hosted platform, which shut down on 23 October 2026.)
+(Arhkaka, first called Sahra, used to run on PartyKit's hosted platform, which shut down on 23 October 2026.)
 
 ## Voice chat
 
@@ -83,7 +85,7 @@ To turn accounts on:
 
 1. Create a Supabase project. In **SQL Editor**, run all of `supabase/schema.sql` (it's safe to run again after changes).
 2. In Google Cloud Console, create an OAuth client (type *Web application*) with this authorised redirect URI: `https://YOUR-PROJECT-REF.supabase.co/auth/v1/callback`. In Supabase, go to **Authentication → Sign In / Providers → Google**, turn it on and paste the client ID and secret.
-3. In Supabase **Authentication → URL Configuration**, set the Site URL to your site (for example `https://sahra.yaseen69.workers.dev`) and add redirect URLs for it and for `http://localhost:1999`.
+3. In Supabase **Authentication → URL Configuration**, set the Site URL to your site (for example `https://arhkaka.yaseen369.workers.dev`) and add redirect URLs for it and for `http://localhost:1999`.
 4. Put the Project URL and the **publishable** key (`sb_publishable_…`) in `shared/accounts.ts`. These are meant to be public.
 5. Give the room server the **secret** key (`sb_secret_…`) so it can record results: `npx wrangler secret put SUPABASE_SECRET_KEY`. For `npm run dev`, put `SUPABASE_SECRET_KEY=…` in a `.dev.vars` file instead (it's git-ignored). Never put the secret key in the code.
 6. `npm run deploy`.
