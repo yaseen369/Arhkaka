@@ -30,7 +30,46 @@ export interface Profile {
   name: string;
   avatar_url: string | null;
   friend_code: string;
+  bio?: string;
+  fav_game?: string | null;
 }
+
+/** Anyone's profile, as public_profile() gives it. */
+export interface PublicProfile {
+  id: string;
+  name: string;
+  avatar_url: string | null;
+  bio: string;
+  fav_game: string | null;
+  joined: string;
+  games: number;
+  wins: number;
+  points: number;
+  best: number;
+  friends: number;
+  won_games: string[];
+  played_games: string[];
+  relation: "self" | "friend" | "incoming" | "outgoing" | "none";
+}
+
+export interface ActivityRow {
+  game: string;
+  points: number;
+  won: boolean;
+  played_at: string;
+}
+
+export interface FriendWin {
+  user_id: string;
+  name: string;
+  avatar_url: string | null;
+  game: string;
+  points: number;
+  played_at: string;
+}
+
+/** Where a signed-in player is right now, as their friends see it. */
+export type PresenceStatus = "online" | "room" | "playing";
 
 export interface Friend {
   id: string;
@@ -45,8 +84,10 @@ export interface Invite {
   from_user: string;
   name: string;
   avatar_url: string | null;
-  room: string;
+  room: string | null;
   created_at: string;
+  /** "invite": come to my room. "ask": a friend asks you to invite them. */
+  kind?: "invite" | "ask";
 }
 
 export interface StatRow {
@@ -100,7 +141,9 @@ export function useAccount() {
       }
       // The profile is made by a database trigger on first sign-in; try a few times in case it's not there yet.
       for (let i = 0; i < 3; i++) {
-        const { data } = await sb.from("profiles").select("id, name, avatar_url, friend_code").eq("id", user.id).maybeSingle();
+        // bio and fav_game come with the newer database; fall back if it hasn't been updated yet.
+        let { data, error } = await sb.from("profiles").select("id, name, avatar_url, friend_code, bio, fav_game").eq("id", user.id).maybeSingle();
+        if (error) ({ data } = await sb.from("profiles").select("id, name, avatar_url, friend_code").eq("id", user.id).maybeSingle());
         if (data) {
           setProfile(data as Profile);
           return;
@@ -154,9 +197,24 @@ export function useAccount() {
     [sb, profile],
   );
 
+  /** Change your short bio and favourite game. */
+  const updateProfile = useCallback(
+    async (changes: { bio?: string; fav_game?: string | null }) => {
+      if (!sb || !profile) return false;
+      const clean: { bio?: string; fav_game?: string | null } = {};
+      if (changes.bio !== undefined) clean.bio = changes.bio.replace(/\s+/g, " ").trim().slice(0, 80);
+      if (changes.fav_game !== undefined) clean.fav_game = changes.fav_game || null;
+      const { error } = await sb.from("profiles").update(clean).eq("id", profile.id);
+      if (!error) setProfile({ ...profile, ...clean });
+      return !error;
+    },
+    [sb, profile],
+  );
+
   return {
     enabled,
     ready,
+    updateProfile,
     user: session?.user ?? null,
     profile,
     /** Google picture to show next to your name in rooms. */
@@ -171,7 +229,11 @@ export type Account = ReturnType<typeof useAccount>;
 
 // ---------- Calls to the database functions (see supabase/schema.sql) ----------
 
+/** The screen gallery fills this with sample answers, so signed-in screens can be checked without a database. */
+export const galleryData: { rpc: ((fn: string, args: Record<string, unknown>) => unknown) | null } = { rpc: null };
+
 async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T | null> {
+  if (galleryData.rpc) return galleryData.rpc(fn, args) as T;
   const sb = await supabase();
   if (!sb) return null;
   const { data, error } = await sb.rpc(fn, args);
@@ -194,6 +256,10 @@ export const api = {
   inviteFriend: (other: string, room: string) => rpc<boolean>("invite_friend", { other, room_code: room }),
   myInvites: () => rpc<Invite[]>("my_invites"),
   recentPlayers: () => rpc<{ id: string; name: string; avatar_url: string | null }[]>("recent_players"),
+  askToJoin: (other: string) => rpc<boolean>("ask_to_join", { other }),
+  publicProfile: async (uid: string) => (await rpc<PublicProfile[]>("public_profile", { uid }))?.[0] ?? null,
+  myActivity: () => rpc<ActivityRow[]>("my_activity"),
+  friendsActivity: () => rpc<FriendWin[]>("friends_activity"),
   dismissInvite: async (id: number) => {
     await (await supabase())?.from("invites").delete().eq("id", id);
   },
@@ -238,4 +304,54 @@ export function useInvites(userId: string | null) {
   }, []);
 
   return { invites, dismiss };
+}
+
+/**
+ * Who's online: every signed-in player shares "online", "in a room" or
+ * "playing" while the app is open (no room code, so nobody can walk in
+ * uninvited). Returns the status of everyone online, by account id.
+ */
+export function usePresence(userId: string | null, status: PresenceStatus): Record<string, PresenceStatus> {
+  const [online, setOnline] = useState<Record<string, PresenceStatus>>({});
+  const [channel, setChannel] = useState<ReturnType<SupabaseClient["channel"]> | null>(null);
+
+  useEffect(() => {
+    const pending = supabase();
+    if (!pending || !userId) {
+      setOnline({});
+      return;
+    }
+    let alive = true;
+    let stop = () => {};
+    void pending.then((sb) => {
+      if (!alive) return;
+      const ch = sb.channel("online", { config: { presence: { key: userId } } });
+      ch.on("presence", { event: "sync" }, () => {
+        const next: Record<string, PresenceStatus> = {};
+        for (const [id, metas] of Object.entries(ch.presenceState<{ status: PresenceStatus }>())) {
+          const s = metas.map((m) => m.status);
+          next[id] = s.includes("playing") ? "playing" : s.includes("room") ? "room" : "online";
+        }
+        setOnline(next);
+      });
+      ch.subscribe((st) => {
+        if (st === "SUBSCRIBED" && alive) setChannel(ch);
+      });
+      stop = () => {
+        setChannel(null);
+        void sb.removeChannel(ch);
+      };
+    });
+    return () => {
+      alive = false;
+      stop();
+    };
+  }, [userId]);
+
+  // Share the current status whenever it changes.
+  useEffect(() => {
+    if (channel) void channel.track({ status });
+  }, [channel, status]);
+
+  return online;
 }

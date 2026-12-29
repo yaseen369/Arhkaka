@@ -80,9 +80,23 @@
   create policy "Change your own name" on public.profiles
     for update to authenticated
     using ((select auth.uid()) = id) with check ((select auth.uid()) = id);
+  -- A short line about yourself and your favourite game, shown on your profile.
+  alter table public.profiles add column if not exists bio text not null default '';
+  alter table public.profiles add column if not exists fav_game text;
+  do $$
+  begin
+    alter table public.profiles add constraint profiles_bio_length check (char_length(bio) <= 80);
+  exception when duplicate_object then null;
+  end $$;
+  do $$
+  begin
+    alter table public.profiles add constraint profiles_fav_game check (fav_game is null or fav_game ~ '^[a-z]{2,12}$');
+  exception when duplicate_object then null;
+  end $$;
+
   revoke insert, update, delete on public.profiles from anon, authenticated;
   grant select on public.profiles to anon, authenticated;
-  grant update (name) on public.profiles to authenticated;
+  grant update (name, bio, fav_game) on public.profiles to authenticated;
 
   -- ---------- Game results (written by the room server only) ----------
 
@@ -130,6 +144,14 @@
     created_at timestamptz not null default now()
   );
   create index if not exists invites_to on public.invites (to_user, created_at desc);
+  -- 'invite': come to my room. 'ask': a friend asks to join your room (no room code).
+  alter table public.invites add column if not exists kind text not null default 'invite';
+  alter table public.invites alter column room drop not null;
+  do $$
+  begin
+    alter table public.invites add constraint invites_kind check (kind in ('invite', 'ask'));
+  exception when duplicate_object then null;
+  end $$;
   alter table public.invites enable row level security;
   drop policy if exists "See invites to you" on public.invites;
   create policy "See invites to you" on public.invites
@@ -226,15 +248,37 @@
     end if;
     delete from public.invites where created_at < now() - interval '1 day';
     delete from public.invites where from_user = me and to_user = other;
-    insert into public.invites (from_user, to_user, room) values (me, other, room_code);
+    insert into public.invites (from_user, to_user, room, kind) values (me, other, room_code, 'invite');
     return true;
   end $$;
 
-  -- Invites to you from the last hour, with who sent them.
+  -- Ask a friend to invite you into the room they're in; their phone gets it live.
+  create or replace function public.ask_to_join(other uuid) returns boolean
+  language plpgsql security definer set search_path = '' as $$
+  declare
+    me uuid := auth.uid();
+  begin
+    if me is null then raise exception 'not signed in'; end if;
+    if not exists (select 1 from public.friendships
+                  where status = 'accepted' and ((requester = me and addressee = other) or (requester = other and addressee = me))) then
+      return false;
+    end if;
+    -- One ask a minute is plenty.
+    if exists (select 1 from public.invites where from_user = me and to_user = other and kind = 'ask'
+               and created_at > now() - interval '1 minute') then
+      return true;
+    end if;
+    delete from public.invites where from_user = me and to_user = other and kind = 'ask';
+    insert into public.invites (from_user, to_user, room, kind) values (me, other, null, 'ask');
+    return true;
+  end $$;
+
+  -- Invites to you (and asks to join you) from the last hour, with who sent them.
+  drop function if exists public.my_invites();
   create or replace function public.my_invites()
-  returns table (id bigint, from_user uuid, name text, avatar_url text, room text, created_at timestamptz)
+  returns table (id bigint, from_user uuid, name text, avatar_url text, room text, created_at timestamptz, kind text)
   language sql stable security definer set search_path = '' as $$
-    select i.id, i.from_user, p.name, p.avatar_url, i.room, i.created_at
+    select i.id, i.from_user, p.name, p.avatar_url, i.room, i.created_at, i.kind
     from public.invites i join public.profiles p on p.id = i.from_user
     where i.to_user = (select auth.uid()) and i.created_at > now() - interval '1 hour'
     order by i.created_at desc;
@@ -286,6 +330,64 @@
     order by 4 desc, 5 desc, 6 asc
     limit least(greatest(coalesce(max_rows, 50), 1), 100);
   $$;
+
+  -- Anyone's public profile: name, picture, bio, favourite game, totals, the
+  -- games they've won (for badges), and whether you're friends.
+  create or replace function public.public_profile(uid uuid)
+  returns table (id uuid, name text, avatar_url text, bio text, fav_game text, joined timestamptz,
+                 games bigint, wins bigint, points bigint, best integer, friends bigint,
+                 won_games text[], played_games text[], relation text)
+  language sql stable security definer set search_path = '' as $$
+    select p.id, p.name, p.avatar_url, p.bio, p.fav_game, p.created_at,
+      (select count(*) from public.game_results r where r.user_id = p.id),
+      (select count(*) from public.game_results r where r.user_id = p.id and r.won),
+      (select coalesce(sum(r.points), 0) from public.game_results r where r.user_id = p.id),
+      (select coalesce(max(r.points), 0) from public.game_results r where r.user_id = p.id),
+      (select count(*) from public.friendships f where f.status = 'accepted' and p.id in (f.requester, f.addressee)),
+      coalesce((select array_agg(distinct r.game) from public.game_results r where r.user_id = p.id and r.won), '{}'),
+      coalesce((select array_agg(distinct r.game) from public.game_results r where r.user_id = p.id), '{}'),
+      case
+        when p.id = (select auth.uid()) then 'self'
+        when exists (select 1 from public.friendships f where f.status = 'accepted'
+                     and ((f.requester = p.id and f.addressee = (select auth.uid())) or (f.addressee = p.id and f.requester = (select auth.uid())))) then 'friend'
+        when exists (select 1 from public.friendships f where f.requester = p.id and f.addressee = (select auth.uid())) then 'incoming'
+        when exists (select 1 from public.friendships f where f.requester = (select auth.uid()) and f.addressee = p.id) then 'outgoing'
+        else 'none'
+      end
+    from public.profiles p
+    where p.id = uid;
+  $$;
+
+  -- Your last 20 rounds.
+  create or replace function public.my_activity()
+  returns table (game text, points integer, won boolean, played_at timestamptz)
+  language sql stable security definer set search_path = '' as $$
+    select r.game, r.points, r.won, r.played_at
+    from public.game_results r
+    where r.user_id = (select auth.uid())
+    order by r.played_at desc
+    limit 20;
+  $$;
+
+  -- Your friends' wins from the last week.
+  create or replace function public.friends_activity()
+  returns table (user_id uuid, name text, avatar_url text, game text, points integer, played_at timestamptz)
+  language sql stable security definer set search_path = '' as $$
+    select r.user_id, p.name, p.avatar_url, r.game, r.points, r.played_at
+    from public.game_results r
+    join public.profiles p on p.id = r.user_id
+    where r.won and r.played_at > now() - interval '7 days'
+      and exists (select 1 from public.friendships f where f.status = 'accepted'
+                  and ((f.requester = r.user_id and f.addressee = (select auth.uid()))
+                    or (f.addressee = r.user_id and f.requester = (select auth.uid()))))
+    order by r.played_at desc
+    limit 20;
+  $$;
+
+  revoke execute on function public.ask_to_join(uuid), public.public_profile(uuid), public.my_activity(),
+    public.friends_activity() from public, anon;
+  grant execute on function public.ask_to_join(uuid), public.public_profile(uuid), public.my_activity(),
+    public.friends_activity() to authenticated;
 
   -- Only signed-in players use the friend functions; anyone can see leaderboards.
   revoke execute on function public.my_friends(), public.request_friend(uuid), public.add_friend_by_code(text),

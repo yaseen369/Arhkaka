@@ -7,7 +7,7 @@
 import { writeFileSync } from "node:fs";
 import { captured, stats } from "./sim/lib.mjs";
 
-const ALL = ["reconnect", "voice", "imposter", "friends", "bluff", "categories", "bomb", "teams", "wave", "spies", "turns", "feud", "werewolf", "estates"];
+const ALL = ["reconnect", "rooms", "voice", "imposter", "friends", "bluff", "categories", "bomb", "teams", "wave", "spies", "turns", "feud", "werewolf", "estates"];
 const only = process.argv[2];
 const games = only ? [only] : ALL;
 

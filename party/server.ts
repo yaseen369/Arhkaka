@@ -35,6 +35,7 @@ import {
   type TeamId,
   type TeamPoints,
   isTeamGame,
+  REACTIONS,
 } from "../shared/types";
 import { cleanText, type Game, type GameContext } from "./games/game";
 import { isGooglePicture } from "../shared/accounts";
@@ -92,6 +93,9 @@ export class Main extends Server<Env> {
   teams: Record<string, TeamId> = {};
   teamScores: TeamPoints = [0, 0];
   kicked = new Set<string>();
+  locked = false;
+  /** When each player last sent a reaction, so nobody floods the room. */
+  private lastReaction = new Map<string, number>();
   night: NightStats = { rounds: {}, wins: {}, best: null };
   /** Voice chat: who is in it (by player id), and whether they're muted. */
   voice = new Map<string, { muted: boolean }>();
@@ -274,6 +278,29 @@ export class Main extends Server<Env> {
         break;
       }
 
+      case "host": {
+        if (!isHost || msg.target === sender.id || !this.gameCtx.isConnected(String(msg.target))) return;
+        this.hostId = String(msg.target);
+        break;
+      }
+
+      case "lock": {
+        if (!isHost) return this.sendError(sender, "not_host");
+        this.locked = msg.on === true;
+        break;
+      }
+
+      case "react": {
+        if (!(REACTIONS as readonly string[]).includes(msg.emoji)) return;
+        const now = Date.now();
+        if (now - (this.lastReaction.get(sender.id) ?? 0) < 600) return;
+        this.lastReaction.set(sender.id, now);
+        const out: ServerMsg = { type: "react", from: sender.id, emoji: msg.emoji };
+        const data = JSON.stringify(out);
+        for (const c of this.openSockets()) if (this.players.has(c.id)) c.send(data);
+        return;
+      }
+
       case "game": {
         if (!this.game || !msg.action || typeof msg.action !== "object") return;
         if (msg.action.type === "finishnow" && !isHost) return this.sendError(sender, "not_host");
@@ -318,6 +345,7 @@ export class Main extends Server<Env> {
     } else if (this.players.size === 0) {
       return this.sendError(conn, "room_not_found");
     }
+    if (this.locked && !msg.create) return this.sendError(conn, "room_locked");
     if (this.connectedIds().length >= LIMITS.maxPlayers) return this.sendError(conn, "room_full");
 
     if (this.players.size === 0 && LANGS.includes(msg.lang)) this.settings.lang = msg.lang;
@@ -342,6 +370,7 @@ export class Main extends Server<Env> {
     this.teams = {};
     this.teamScores = [0, 0];
     this.kicked.clear();
+    this.locked = false;
     this.night = { rounds: {}, wins: {}, best: null };
     this.settings = { ...DEFAULT_SETTINGS };
   }
@@ -486,6 +515,7 @@ export class Main extends Server<Env> {
       serverNow: Date.now(),
       game: this.game ? this.game.view(playerId) : null,
       night: this.night,
+      locked: this.locked,
       voice: [...this.voice].map(([id, v]) => ({ id, muted: v.muted, ...(this.players.get(id)?.connected ? {} : { away: true }) })),
     };
   }

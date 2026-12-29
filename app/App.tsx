@@ -2,10 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ErrorCode, Lang } from "../shared/types";
 import { Confetti } from "./Confetti";
 import { AccountSheet } from "./AccountSheet";
-import { useAccount, useInvites } from "./account";
+import { api, useAccount, useInvites, usePresence } from "./account";
 import { Avatar } from "./components";
 import { ContactSheet } from "./ContactSheet";
+import { AboutSheet } from "./AboutSheet";
+import { GuestNudge, HomeFriends } from "./HomeFriends";
+import { Welcome } from "./screens/Welcome";
 import { ThemeSheet } from "./ThemeSheet";
+import { ReactionButton, ReactionLayer } from "./Reactions";
 import { loadTheme } from "./theme";
 import { VoiceButtons } from "./VoiceChat";
 import { useVoice } from "./voice";
@@ -66,6 +70,8 @@ export function App() {
   const [themeOpen, setThemeOpen] = useState(false);
   const [theme, setTheme] = useState(loadTheme);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [guest, setGuest] = useState(() => load("arhkaka.guest") === "1");
   const closeAccount = useCallback(() => setAccountOpen(false), []);
   const account = useAccount();
   const { invites, dismiss: dismissInvite } = useInvites(account.user?.id ?? null);
@@ -105,6 +111,7 @@ export function App() {
   const muted = useMuted();
   useGameFx(session ? state : null);
   useWakeLock(!!session && !!state);
+  const presence = usePresence(account.user?.id ?? null, !session ? "online" : state?.game ? "playing" : "room");
 
   // A new game (or going back to the lobby) starts at the top of the page, not
   // wherever the long lobby list was scrolled to.
@@ -162,9 +169,35 @@ export function App() {
   };
 
   let screen;
-  if (!session) {
+  if (!session && account.enabled && !account.ready) {
+    screen = (
+      <main className="screen center">
+        <p className="loading">{t("connecting")}</p>
+      </main>
+    );
+  } else if (!session && account.enabled && !account.user && !guest) {
+    screen = (
+      <Welcome
+        code={linkCode}
+        onSignIn={() => void account.signIn()}
+        onGuest={() => {
+          save("arhkaka.guest", "1");
+          setGuest(true);
+        }}
+        onAbout={() => setAboutOpen(true)}
+      />
+    );
+  } else if (!session) {
     screen = (
       <Home
+        onAbout={() => setAboutOpen(true)}
+        extra={
+          !account.enabled || linkCode ? null : account.user ? (
+            <HomeFriends presence={presence} onOpenFriends={() => setAccountOpen(true)} />
+          ) : (
+            <GuestNudge onSignIn={() => void account.signIn()} />
+          )
+        }
         key={account.profile?.name ?? "home"}
         initialName={load("sahra.name") ?? account.profile?.name ?? ""}
         initialCode={linkCode}
@@ -183,7 +216,7 @@ export function App() {
   } else if (state.game) {
     screen = <GameScreen state={state} send={send} clockOffset={clockOffset} listen={listen} />;
   } else {
-    screen = <Lobby state={state} send={send} signedIn={!!account.user} />;
+    screen = <Lobby state={state} send={send} signedIn={!!account.user} presence={presence} />;
   }
 
   return (
@@ -196,6 +229,7 @@ export function App() {
                 {t("leave")}
               </button>
               {state && <VoiceButtons state={state} voice={voice} />}
+              {state && <ReactionButton send={send} />}
             </span>
           ) : (
             <span />
@@ -257,20 +291,40 @@ export function App() {
           </p>
         )}
         {screen}
+        {session && state && <ReactionLayer state={state} listen={listen} />}
         <Toast message={toast} onDone={() => setToast(null)} />
         {themeOpen && <ThemeSheet theme={theme} onPick={setTheme} onClose={() => setThemeOpen(false)} />}
+        {aboutOpen && <AboutSheet onClose={() => setAboutOpen(false)} onContact={() => setContactOpen(true)} />}
         {contactOpen && <ContactSheet state={session ? state : null} onClose={closeContact} />}
-        {accountOpen && <AccountSheet account={account} state={session ? state : null} onClose={closeAccount} />}
+        {accountOpen && <AccountSheet account={account} state={session ? state : null} presence={presence} onClose={closeAccount} />}
         {invites
-          .filter((i) => i.room !== state?.code)
+          .filter((i) => i.kind === "ask" || i.room !== state?.code)
+          .filter((i) => !(i.kind === "ask" && state?.players.some((p) => p.userId === i.from_user && p.connected)))
           .slice(0, 1)
           .map((i) => (
             <div key={i.id} className="invite-banner" role="alert">
               <Avatar player={{ id: i.from_user, name: i.name, avatar: i.avatar_url ?? undefined }} size={36} />
-              <p className="invite-text">{t("accInviteFrom", { name: i.name, code: i.room })}</p>
-              <button type="button" className="btn btn-primary btn-small" onClick={() => joinInvite(i.room, i.id)}>
-                {t("join")}
-              </button>
+              {i.kind === "ask" ? (
+                <>
+                  <p className="invite-text">{t(session && state ? "askFrom" : "askFromNoRoom", { name: i.name })}</p>
+                  {session && state && (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-small"
+                      onClick={() => void api.inviteFriend(i.from_user, state.code).then(() => dismissInvite(i.id))}
+                    >
+                      {t("accInvite")}
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className="invite-text">{t("accInviteFrom", { name: i.name, code: i.room ?? "" })}</p>
+                  <button type="button" className="btn btn-primary btn-small" onClick={() => i.room && joinInvite(i.room, i.id)}>
+                    {t("join")}
+                  </button>
+                </>
+              )}
               <button type="button" className="btn-link" aria-label={t("contactClose")} onClick={() => void dismissInvite(i.id)}>
                 ✕
               </button>

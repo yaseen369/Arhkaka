@@ -571,6 +571,8 @@ export interface RoomView {
   /** Who is in the room's voice chat, and whether they muted themselves. */
   voice: VoiceMember[];
   night: NightStats;
+  /** The host locked the room: nobody new can join (players already in can come back). */
+  locked: boolean;
 }
 
 export interface VoiceMember {
@@ -659,6 +661,9 @@ export type ClientMsg =
   | { type: "next" }
   | { type: "lobby" }
   | { type: "kick"; target: string }
+  | { type: "host"; target: string } // the host hands the host role to someone else
+  | { type: "lock"; on: boolean } // the host stops (or lets) new players join
+  | { type: "react"; emoji: string }
   | { type: "voice"; on: boolean; muted?: boolean } // join or leave the voice chat, or mute yourself
   | { type: "rtc"; to: string; signal: RtcSignal } // voice set-up for one other phone
   | { type: "teams"; shuffle?: boolean; move?: string }
@@ -677,7 +682,11 @@ export type ErrorCode =
   | "clue_on_board"
   | "no_money"
   | "bad_trade"
-  | "kicked";
+  | "kicked"
+  | "room_locked";
+
+/** The quick reactions anyone in a room can send; they float up on every screen. */
+export const REACTIONS = ["😂", "🔥", "👏", "😮", "😡", "❤️", "🤔", "🎉"] as const;
 
 // Server -> browser
 export type ServerMsg =
@@ -686,7 +695,8 @@ export type ServerMsg =
   /** Draw relay: new strokes, sent apart from the state so drawing stays fast. */
   | { type: "strokes"; drawingId: number; from: number; strokes: Stroke[] }
   /** Voice chat: set-up from another phone. */
-  | { type: "rtc"; from: string; signal: RtcSignal };
+  | { type: "rtc"; from: string; signal: RtcSignal }
+  | { type: "react"; from: string; emoji: string };
 
 export const LIMITS = {
   maxPlayers: 12,

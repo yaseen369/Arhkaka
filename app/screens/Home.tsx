@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { GAME_IDS, MIN_PLAYERS, isTeamGame, type GameId } from "../../shared/types";
 import { GameMark } from "../gameMarks";
 import { HowToSheet } from "../HowToPlay";
@@ -21,6 +21,8 @@ export function Home({
   onCreate,
   onJoin,
   onContact,
+  onAbout,
+  extra,
 }: {
   initialName: string;
   initialCode: string;
@@ -28,6 +30,9 @@ export function Home({
   onCreate: (name: string) => void;
   onJoin: (name: string, code: string) => void;
   onContact: () => void;
+  onAbout?: () => void;
+  /** Shown under the name card: friends online for signed-in players, or a sign-in nudge for guests. */
+  extra?: ReactNode;
 }) {
   const { t, lang } = useT();
   const [how, setHow] = useState<GameId | null>(null);
@@ -123,6 +128,8 @@ export function Home({
       )}
       </section>
 
+      {extra}
+
       {!initialCode && (
         <section className="home-games" aria-labelledby="home-games-title">
           <h2 id="home-games-title" className="home-games-title">
@@ -151,6 +158,11 @@ export function Home({
         <button type="button" className="btn-link" onClick={onContact}>
           {t("contactHomeLine")}
         </button>
+        {onAbout && (
+          <button type="button" className="btn-link" onClick={onAbout}>
+            {t("aboutLink")}
+          </button>
+        )}
       </footer>
     </main>
   );

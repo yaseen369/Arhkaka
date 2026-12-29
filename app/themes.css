@@ -1835,3 +1835,122 @@ html[data-game] .theme-toggle {
     height: calc(min(100vh, 720px) * 0.14);
   }
 }
+
+/* Quick reactions. */
+.react-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.react-open {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.react-tray {
+  position: absolute;
+  top: 40px;
+  inset-inline-start: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(4, 44px);
+  gap: 4px;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--dusk);
+  border: 1px solid var(--rule);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3);
+  animation: pop-in 180ms ease both;
+}
+
+.react-pick {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.react-pick:active {
+  transform: scale(0.9);
+  background: var(--dusk-2);
+}
+
+.react-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.react-float {
+  position: absolute;
+  bottom: 90px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: react-rise 2.6s ease-out forwards;
+}
+
+.react-emoji {
+  font-size: 42px;
+  line-height: 1;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.25));
+}
+
+.react-name {
+  margin-top: 2px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@keyframes react-rise {
+  0% {
+    transform: translateY(20px) scale(0.6);
+    opacity: 0;
+  }
+  15% {
+    transform: translateY(0) scale(1.1);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-46vh) scale(1);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .react-float {
+    animation: react-fade 2.6s ease forwards;
+  }
+}
+
+@keyframes react-fade {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

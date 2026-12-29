@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { api } from "../account";
+import { api, type Friend, type PresenceStatus } from "../account";
+import { PresenceDot, ProfileSheet } from "../Profile";
 import {
   ESTATES_BOARDS,
   ESTATES_CASH,
@@ -24,18 +25,24 @@ import { HowToSheet } from "../HowToPlay";
 import { useT, type StringKey } from "../i18n";
 import { NightCourtyard } from "../scenes";
 
-export function Lobby({ state, send, signedIn = false }: { state: RoomView; send: (m: ClientMsg) => void; signedIn?: boolean }) {
+export function Lobby({
+  state,
+  send,
+  signedIn = false,
+  presence = {},
+}: {
+  state: RoomView;
+  send: (m: ClientMsg) => void;
+  signedIn?: boolean;
+  presence?: Record<string, PresenceStatus>;
+}) {
   const { t } = useT();
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const roomUrl = `${window.location.origin}/?room=${state.code}`;
   const [how, setHow] = useState(false);
-  const [friendNote, setFriendNote] = useState<Record<string, string>>({});
-  const me = state.players.find((p) => p.id === state.you);
-  const addFriend = async (userId: string) => {
-    const r = await api.requestFriend(userId);
-    setFriendNote((n) => ({ ...n, [userId]: t(`accFriend_${r ?? "error"}` as StringKey) }));
-  };
+  const [openPlayer, setOpenPlayer] = useState<string | null>(null);
+  const shown = state.players.find((p) => p.id === openPlayer);
   const isHost = state.you === state.hostId;
   const online = state.players.filter((p) => p.connected).length;
   const { settings } = state;
@@ -87,6 +94,24 @@ export function Lobby({ state, send, signedIn = false }: { state: RoomView; send
             <figcaption>{t("qrHint")}</figcaption>
           </figure>
         )}
+        {isHost ? (
+          <button
+            type="button"
+            className={`lock-toggle${state.locked ? " is-locked" : ""}`}
+            aria-pressed={state.locked}
+            onClick={() => send({ type: "lock", on: !state.locked })}
+          >
+            <LockIcon locked={state.locked} />
+            {state.locked ? t("roomLocked") : t("lockRoom")}
+          </button>
+        ) : (
+          state.locked && (
+            <p className="lock-toggle is-locked is-static">
+              <LockIcon locked />
+              {t("roomLocked")}
+            </p>
+          )
+        )}
       </section>
 
       <NightSummary state={state} />
@@ -96,31 +121,37 @@ export function Lobby({ state, send, signedIn = false }: { state: RoomView; send
         <ul className="player-list">
           {state.players.map((p) => (
             <li key={p.id} className={p.connected ? "" : "is-offline"}>
-              <Avatar player={p} />
-              <span className="player-name">{p.name}</span>
-              <span className="player-tags">
-                {p.id === state.hostId && <span className="tag tag-host">{t("host")}</span>}
-                {p.id === state.you && <span className="tag">{t("you")}</span>}
-                {!p.connected && <span className="tag">{t("offline")}</span>}
-              </span>
-              {p.score > 0 && <span className="player-score">{p.score}</span>}
-              {signedIn && p.userId && p.id !== state.you && p.userId !== me?.userId &&
-                (friendNote[p.userId] ? (
-                  <span className="tag">{friendNote[p.userId]}</span>
-                ) : (
-                  <button type="button" className="btn-link" onClick={() => void addFriend(p.userId!)}>
-                    {t("accAddFriend")}
-                  </button>
-                ))}
-              {isHost && p.id !== state.you && (
-                <button type="button" className="btn-link" onClick={() => send({ type: "kick", target: p.id })}>
-                  {t("remove")}
-                </button>
-              )}
+              <button type="button" className="player-open" onClick={() => setOpenPlayer(p.id)} aria-label={t("playerOpen", { name: p.name })}>
+                <Avatar player={p} />
+                <span className="player-name">{p.name}</span>
+                <span className="player-tags">
+                  {p.id === state.hostId && <span className="tag tag-host">{t("host")}</span>}
+                  {p.id === state.you && <span className="tag">{t("you")}</span>}
+                  {!p.connected && <span className="tag">{t("offline")}</span>}
+                </span>
+                {p.score > 0 && <span className="player-score">{p.score}</span>}
+                <span className="player-more" aria-hidden="true">
+                  ›
+                </span>
+              </button>
             </li>
           ))}
         </ul>
+        <p className="setting-hint">{isHost ? t("playersHintHost") : t("playersHint")}</p>
       </section>
+      {shown && (
+        <ProfileSheet
+          userId={shown.userId}
+          player={shown}
+          state={state}
+          send={send}
+          signedIn={signedIn}
+          presence={presence}
+          onClose={() => setOpenPlayer(null)}
+        />
+      )}
+
+      {signedIn && <InviteFriends state={state} presence={presence} />}
 
       <section className="block">
         <h2 className="block-title">{t("game")}</h2>
@@ -516,6 +547,62 @@ function NightSummary({ state }: { state: RoomView }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+function LockIcon({ locked }: { locked: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <rect x="5" y="11" width="14" height="10" rx="2.5" fill="currentColor" />
+      <path d={locked ? "M8 11V8a4 4 0 0 1 8 0v3" : "M8 11V8a4 4 0 0 1 7.5-2"} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Signed-in players: invite friends into this room, online ones first. */
+function InviteFriends({ state, presence }: { state: RoomView; presence: Record<string, PresenceStatus> }) {
+  const { t } = useT();
+  const [friends, setFriends] = useState<Friend[] | null>(null);
+  const [invited, setInvited] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    void api.myFriends().then((f) => setFriends((f ?? []).filter((x) => x.status === "friend")));
+  }, []);
+  if (!friends) return null;
+  const here = new Set(state.players.filter((p) => p.connected).map((p) => p.userId));
+  const order = { playing: 1, room: 1, online: 0 } as const;
+  const list = friends
+    .filter((f) => !here.has(f.id))
+    .sort((a, b) => (presence[a.id] ? order[presence[a.id]] : 2) - (presence[b.id] ? order[presence[b.id]] : 2));
+  return (
+    <section className="block invite-friends">
+      <h2 className="block-title">
+        {t("inviteFriends")}
+        <span className="block-aside">{t("inviteFriendsOnline", { n: list.filter((f) => presence[f.id]).length })}</span>
+      </h2>
+      {!list.length ? (
+        <p className="hint-line">{friends.length ? t("inviteAllHere") : t("accNoFriends")}</p>
+      ) : (
+        <ul className="tally">
+          {list.slice(0, 8).map((f) => (
+            <li key={f.id}>
+              <Avatar player={{ id: f.id, name: f.name, avatar: f.avatar_url ?? undefined }} size={32} />
+              <span className="tally-name">
+                {f.name}
+                <PresenceDot status={presence[f.id]} />
+              </span>
+              <button
+                type="button"
+                className="btn btn-primary btn-small"
+                disabled={invited.has(f.id)}
+                onClick={() => void api.inviteFriend(f.id, state.code).then((ok) => ok && setInvited((s) => new Set(s).add(f.id)))}
+              >
+                {invited.has(f.id) ? t("accInvited") : t("accInvite")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

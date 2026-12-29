@@ -1,23 +1,30 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { GAME_IDS, type GameId, type RoomView } from "../shared/types";
-import { api, type Account, type Friend, type LeaderRow, type StatRow } from "./account";
+import { api, type Account, type ActivityRow, type Friend, type FriendWin, type LeaderRow, type PresenceStatus, type PublicProfile, type StatRow } from "./account";
+import { Badges, PresenceDot, ProfileSheet } from "./Profile";
+import { GameMark } from "./gameMarks";
 import { Avatar, Segmented } from "./components";
 import { useT, type StringKey } from "./i18n";
 
-type Tab = "stats" | "board" | "friends";
+type Tab = "profile" | "friends" | "activity" | "board";
 
 /** Your account: sign in with Google, your stats, the leaderboards and your friends. */
 export function AccountSheet({
   account,
   state,
+  presence = {},
   onClose,
+  initialTab,
 }: {
   account: Account;
   state: RoomView | null;
+  presence?: Record<string, PresenceStatus>;
   onClose: () => void;
+  initialTab?: Tab;
 }) {
   const { t } = useT();
-  const [tab, setTab] = useState<Tab>("board");
+  const [tab, setTab] = useState<Tab>(initialTab ?? (account.user ? "friends" : "board"));
+  const [viewing, setViewing] = useState<string | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -59,15 +66,21 @@ export function AccountSheet({
           value={tab}
           onChange={setTab}
           options={[
-            { value: "board", label: t("accTabBoard") },
-            { value: "stats", label: t("accTabStats") },
             { value: "friends", label: t("accTabFriends") },
+            { value: "profile", label: t("accTabProfile") },
+            { value: "activity", label: t("accTabActivity") },
+            { value: "board", label: t("accTabBoard") },
           ]}
         />
 
-        {tab === "board" && <Leaderboard me={account.user?.id ?? null} />}
-        {tab === "stats" && (signedIn ? <Stats /> : <p className="hint-line">{t("accSignInFor")}</p>)}
-        {tab === "friends" && (signedIn ? <Friends state={state} /> : <p className="hint-line">{t("accSignInFor")}</p>)}
+        {tab === "board" && <Leaderboard me={account.user?.id ?? null} onOpen={signedIn ? setViewing : undefined} />}
+        {tab === "profile" && (signedIn ? <MyProfile account={account} /> : <p className="hint-line">{t("accSignInFor")}</p>)}
+        {tab === "activity" && (signedIn ? <Activity onOpen={setViewing} /> : <p className="hint-line">{t("accSignInFor")}</p>)}
+        {tab === "friends" &&
+          (signedIn ? <Friends state={state} presence={presence} onOpen={setViewing} /> : <p className="hint-line">{t("accSignInFor")}</p>)}
+        {viewing && (
+          <ProfileSheet userId={viewing} state={state} signedIn={signedIn} presence={presence} onClose={() => setViewing(null)} />
+        )}
 
         {signedIn && (
           <button type="button" className="btn-link account-signout" onClick={() => void account.signOut()}>
@@ -185,7 +198,7 @@ function Stats() {
   );
 }
 
-function Leaderboard({ me }: { me: string | null }) {
+function Leaderboard({ me, onOpen }: { me: string | null; onOpen?: (id: string) => void }) {
   const { t } = useT();
   const [period, setPeriod] = useState<"week" | "all">("week");
   const [game, setGame] = useState<GameId | "">("");
@@ -228,7 +241,13 @@ function Leaderboard({ me }: { me: string | null }) {
             <li key={r.user_id} className={`${r.user_id === me ? "is-me" : ""}${i < 3 ? ` is-top-${i + 1}` : ""}`}>
               <span className="board-rank">{i + 1}</span>
               <Avatar player={{ id: r.user_id, name: r.name, avatar: r.avatar_url ?? undefined }} size={32} />
-              <span className="score-name">{r.name}</span>
+              {onOpen && r.user_id !== me ? (
+                <button type="button" className="score-name name-open" onClick={() => onOpen(r.user_id)}>
+                  {r.name}
+                </button>
+              ) : (
+                <span className="score-name">{r.name}</span>
+              )}
               <span className="stat-cell is-wins">{t("accWinsN", { n: r.wins })}</span>
               <span className="score-total">{r.points}</span>
             </li>
@@ -239,7 +258,15 @@ function Leaderboard({ me }: { me: string | null }) {
   );
 }
 
-function Friends({ state }: { state: RoomView | null }) {
+function Friends({
+  state,
+  presence,
+  onOpen,
+}: {
+  state: RoomView | null;
+  presence: Record<string, PresenceStatus>;
+  onOpen: (id: string) => void;
+}) {
   const { t } = useT();
   const [friends, setFriends] = useState<Friend[] | null>(null);
   const [recent, setRecent] = useState<{ id: string; name: string; avatar_url: string | null }[]>([]);
@@ -270,7 +297,9 @@ function Friends({ state }: { state: RoomView | null }) {
   const room = state?.code ?? null;
   const list = friends ?? [];
   const incoming = list.filter((f) => f.status === "incoming");
-  const mine = list.filter((f) => f.status === "friend");
+  const rank = (id: string) => (presence[id] === "playing" || presence[id] === "room" ? 0 : presence[id] ? 1 : 2);
+  const mine = list.filter((f) => f.status === "friend").sort((a, b) => rank(a.id) - rank(b.id));
+  const onlineCount = mine.filter((f) => presence[f.id]).length;
   const outgoing = list.filter((f) => f.status === "outgoing");
 
   return (
@@ -316,7 +345,10 @@ function Friends({ state }: { state: RoomView | null }) {
       )}
 
       <section className="block">
-        <h3 className="game-group-title">{t("accFriendsN", { n: mine.length })}</h3>
+        <h3 className="game-group-title">
+          {t("accFriendsN", { n: mine.length })}
+          {onlineCount > 0 && <span className="friends-online">{t("inviteFriendsOnline", { n: onlineCount })}</span>}
+        </h3>
         {!friends ? (
           <p className="hint-line">{t("connecting")}</p>
         ) : !mine.length ? (
@@ -326,7 +358,20 @@ function Friends({ state }: { state: RoomView | null }) {
             {mine.map((f) => (
               <li key={f.id}>
                 <Avatar player={{ id: f.id, name: f.name, avatar: f.avatar_url ?? undefined }} size={32} />
-                <span className="tally-name">{f.name}</span>
+                <button type="button" className="tally-name name-open" onClick={() => onOpen(f.id)}>
+                  {f.name}
+                  <PresenceDot status={presence[f.id]} />
+                </button>
+                {!room && (presence[f.id] === "playing" || presence[f.id] === "room") && (
+                  <button
+                    type="button"
+                    className="btn btn-quiet btn-small"
+                    disabled={invited.has(f.id)}
+                    onClick={() => void api.askToJoin(f.id).then((ok) => ok && setInvited((s) => new Set(s).add(f.id)))}
+                  >
+                    {invited.has(f.id) ? t("askSent") : t("askToJoin")}
+                  </button>
+                )}
                 {room && (
                   <button
                     type="button"
@@ -382,6 +427,133 @@ function Friends({ state }: { state: RoomView | null }) {
           </ul>
         </section>
       )}
+    </div>
+  );
+}
+
+/** Your profile: name and friend code, a short bio, your favourite game, stats and badges. */
+function MyProfile({ account }: { account: Account }) {
+  const { t } = useT();
+  const p = account.profile!;
+  const [bio, setBio] = useState(p.bio ?? "");
+  const [fav, setFav] = useState(p.fav_game ?? "");
+  const [saved, setSaved] = useState<"" | "ok" | "error">("");
+  const [pub, setPub] = useState<PublicProfile | null>(null);
+  useEffect(() => {
+    void api.publicProfile(p.id).then(setPub);
+  }, [p.id]);
+  const dirty = bio !== (p.bio ?? "") || fav !== (p.fav_game ?? "");
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaved((await account.updateProfile({ bio, fav_game: fav || null })) ? "ok" : "error");
+  };
+  return (
+    <div className="my-profile">
+      <form className="profile-form" onSubmit={save}>
+        <label className="field">
+          <span className="field-label">{t("profileBio")}</span>
+          <input
+            value={bio}
+            maxLength={80}
+            dir="auto"
+            placeholder={t("profileBioHint")}
+            onChange={(e) => {
+              setBio(e.target.value);
+              setSaved("");
+            }}
+          />
+        </label>
+        <label className="field">
+          <span className="field-label">{t("profileFavPick")}</span>
+          <select
+            className="board-game"
+            value={fav}
+            onChange={(e) => {
+              setFav(e.target.value);
+              setSaved("");
+            }}
+          >
+            <option value="">{t("profileFavNone")}</option>
+            {GAME_IDS.map((id) => (
+              <option key={id} value={id}>
+                {t(`game_${id}` as StringKey)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="submit" className="btn btn-primary" disabled={!dirty}>
+          {t("accSave")}
+        </button>
+        {saved && <p className="setting-hint">{saved === "ok" ? t("profileSaved") : t("profileSaveFailed")}</p>}
+      </form>
+      <Stats />
+      {pub && <Badges profile={pub} />}
+    </div>
+  );
+}
+
+/** Your last rounds, and what your friends won this week. */
+function Activity({ onOpen }: { onOpen: (id: string) => void }) {
+  const { t, lang } = useT();
+  const [mine, setMine] = useState<ActivityRow[] | null>(null);
+  const [friends, setFriends] = useState<FriendWin[] | null>(null);
+  useEffect(() => {
+    void api.myActivity().then((r) => setMine(r ?? []));
+    void api.friendsActivity().then((r) => setFriends(r ?? []));
+  }, []);
+  const when = (iso: string) => {
+    const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    const rtf = new Intl.RelativeTimeFormat(lang === "ar" ? "ar" : "en", { numeric: "auto" });
+    if (mins < 60) return rtf.format(-Math.max(mins, 1), "minute");
+    if (mins < 60 * 24) return rtf.format(-Math.round(mins / 60), "hour");
+    return rtf.format(-Math.round(mins / 1440), "day");
+  };
+  return (
+    <div className="activity">
+      <section className="block">
+        <h3 className="game-group-title">{t("activityFriends")}</h3>
+        {!friends ? (
+          <p className="hint-line">{t("connecting")}</p>
+        ) : !friends.length ? (
+          <p className="hint-line">{t("activityFriendsNone")}</p>
+        ) : (
+          <ul className="activity-list">
+            {friends.map((r, i) => (
+              <li key={i}>
+                <Avatar player={{ id: r.user_id, name: r.name, avatar: r.avatar_url ?? undefined }} size={32} />
+                <span className="activity-text">
+                  <button type="button" className="name-open" onClick={() => onOpen(r.user_id)}>
+                    {r.name}
+                  </button>{" "}
+                  {t("activityWon", { game: t(`game_${r.game}` as StringKey), n: r.points })}
+                </span>
+                <span className="activity-when">{when(r.played_at)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section className="block">
+        <h3 className="game-group-title">{t("activityMine")}</h3>
+        {!mine ? (
+          <p className="hint-line">{t("connecting")}</p>
+        ) : !mine.length ? (
+          <p className="hint-line">{t("accNoStats")}</p>
+        ) : (
+          <ul className="activity-list">
+            {mine.map((r, i) => (
+              <li key={i} className={r.won ? "is-win" : ""}>
+                <GameMark id={r.game as GameId} />
+                <span className="activity-text">
+                  {t(`game_${r.game}` as StringKey)}
+                  <span className="activity-points">{r.won ? t("activityYouWon", { n: r.points }) : t("activityPoints", { n: r.points })}</span>
+                </span>
+                <span className="activity-when">{when(r.played_at)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

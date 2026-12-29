@@ -20,6 +20,12 @@ import { LangContext, makeT } from "../i18n";
 import { GameScreen } from "../screens/games";
 import { Lobby } from "../screens/Lobby";
 import { Home } from "../screens/Home";
+import { Welcome } from "../screens/Welcome";
+import { AboutSheet } from "../AboutSheet";
+import { AccountSheet } from "../AccountSheet";
+import { GuestNudge, HomeFriends } from "../HomeFriends";
+import { ProfileSheet } from "../Profile";
+import { galleryData, type Account, type PresenceStatus } from "../account";
 import states from "../../scripts/gallery-states.json";
 
 const ALL = states as unknown as Record<string, RoomView[]>;
@@ -42,6 +48,79 @@ for (const lang of ["en", "ar"]) {
     },
   })) as RoomView[];
 }
+/* Sample answers for the signed-in screens (friends, profiles, activity). */
+const ago = (min: number) => new Date(Date.now() - min * 60000).toISOString();
+const FRIENDS = ["f1", "f2", "f3", "f4", "f5"];
+const PRESENCE: Record<string, PresenceStatus> = { f1: "online", f2: "playing", f3: "room" };
+let galleryLang: Lang = "en";
+const fname = (id: string) => {
+  const i = Number(id.replace(/\D/g, "")) || 0;
+  return NAMES[galleryLang][(i + 2) % 10];
+};
+galleryData.rpc = (fn, args) => {
+  switch (fn) {
+    case "my_friends":
+      return [
+        ...FRIENDS.map((id, i) => ({ id, name: fname(id), avatar_url: null, friend_code: `K${i}Q7P`, status: "friend" })),
+        { id: "f9", name: fname("f9"), avatar_url: null, friend_code: "Z9X2C", status: "incoming" },
+      ];
+    case "recent_players":
+      return [];
+    case "my_stats":
+      return [
+        { game: "imposter", games: 14, wins: 6, points: 188, best: 24, last_played: ago(60) },
+        { game: "bomb", games: 9, wins: 4, points: 97, best: 18, last_played: ago(300) },
+        { game: "estates", games: 3, wins: 1, points: 41, best: 22, last_played: ago(3000) },
+      ];
+    case "public_profile": {
+      const me = args.uid === "me";
+      return [{
+        id: args.uid,
+        name: me ? NAMES[galleryLang][0] : fname(String(args.uid)),
+        avatar_url: null,
+        bio: me ? (galleryLang === "ar" ? "أحب لعبة المحتال وسهرات الجمعة" : "Imposter on Fridays, Estates on weekends") : galleryLang === "ar" ? "الفائز الدائم في القنبلة" : "Never loses at Bomb",
+        fav_game: me ? "imposter" : "bomb",
+        joined: ago(60 * 24 * 40),
+        games: me ? 26 : 51,
+        wins: me ? 11 : 23,
+        points: me ? 326 : 612,
+        best: 24,
+        friends: me ? 5 : 9,
+        won_games: me ? ["imposter", "bomb", "estates"] : ["bomb", "werewolf", "friends", "imposter", "spies"],
+        played_games: me ? ["imposter", "bomb", "estates", "friends"] : ["bomb", "werewolf", "friends", "imposter", "spies", "teams"],
+        relation: me ? "self" : args.uid === "u-new" ? "none" : "friend",
+      }];
+    }
+    case "my_activity":
+      return [
+        { game: "imposter", points: 24, won: true, played_at: ago(35) },
+        { game: "bomb", points: 9, won: false, played_at: ago(80) },
+        { game: "estates", points: 22, won: true, played_at: ago(60 * 26) },
+      ];
+    case "friends_activity":
+      return [
+        { user_id: "f2", name: fname("f2"), avatar_url: null, game: "werewolf", points: 15, played_at: ago(12) },
+        { user_id: "f1", name: fname("f1"), avatar_url: null, game: "bomb", points: 11, played_at: ago(60 * 5) },
+      ];
+    case "leaderboard":
+      return FRIENDS.map((id, i) => ({ user_id: id, name: fname(id), avatar_url: null, points: 600 - i * 90, wins: 20 - i * 3, games: 40 - i * 4 }));
+    default:
+      return true;
+  }
+};
+const fakeAccount = (lang: Lang): Account =>
+  ({
+    enabled: true,
+    ready: true,
+    user: { id: "me" },
+    profile: { id: "me", name: NAMES[lang][0], avatar_url: null, friend_code: "A7K2M", bio: "", fav_game: "imposter" },
+    avatar: undefined,
+    signIn: async () => {},
+    signOut: async () => {},
+    rename: async () => true,
+    updateProfile: async () => true,
+  }) as unknown as Account;
+
 const NAMES: Record<Lang, string[]> = {
   en: ["Sara", "Omar", "Lina", "Yousif", "Huda", "Adam", "Reem", "Tariq", "Nour", "Malik"],
   ar: ["سارة", "عمر", "لينا", "يوسف", "هدى", "آدم", "ريم", "طارق", "نور", "مالك"],
@@ -62,12 +141,69 @@ function One({ id }: { id: string }) {
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     document.documentElement.dataset.shell = shell || "sand";
   }, [lang, shell]);
+  galleryLang = lang;
   const list = ALL[key];
   const noop = () => {};
   const listen = () => () => {};
+  const lobbyState = () => {
+    const base = named(ALL[`lobby|lobby|${lang}`]?.[0] ?? ALL["lobby|lobby|en"][0], lang);
+    return {
+      ...base,
+      code: "4821",
+      locked: key !== "social|lobby-guest",
+      players: base.players.map((p, i) => ({ ...p, connected: true, userId: i === 0 ? "me" : i === 1 ? "u-new" : undefined })),
+    } as RoomView;
+  };
   let screen;
   if (key === "home") {
     screen = <Home initialName="" initialCode="" error={null} onCreate={noop} onJoin={noop} onContact={noop} />;
+  } else if (key === "social|welcome" || key === "social|welcome-join") {
+    screen = <Welcome code={key.endsWith("join") ? "4821" : ""} onSignIn={noop} onGuest={noop} onAbout={noop} />;
+  } else if (key === "social|home-guest" || key === "social|home-signed") {
+    screen = (
+      <Home
+        initialName={key.endsWith("signed") ? NAMES[lang][0] : ""}
+        initialCode=""
+        error={null}
+        onCreate={noop}
+        onJoin={noop}
+        onContact={noop}
+        onAbout={noop}
+        extra={key.endsWith("signed") ? <HomeFriends presence={PRESENCE} onOpenFriends={noop} /> : <GuestNudge onSignIn={noop} />}
+      />
+    );
+  } else if (key === "social|about") {
+    screen = (
+      <>
+        <Home initialName="" initialCode="" error={null} onCreate={noop} onJoin={noop} onContact={noop} />
+        <AboutSheet onClose={noop} onContact={noop} />
+      </>
+    );
+  } else if (key === "social|lobby" || key === "social|lobby-guest") {
+    screen = <Lobby state={lobbyState()} send={noop} signedIn={key === "social|lobby"} presence={PRESENCE} />;
+  } else if (key === "social|player" || key === "social|player-guest") {
+    const state = lobbyState();
+    const p = state.players[key === "social|player" ? 1 : 2];
+    screen = (
+      <>
+        <Lobby state={state} send={noop} signedIn presence={PRESENCE} />
+        <ProfileSheet userId={p.userId} player={p} state={state} send={noop} signedIn presence={PRESENCE} onClose={noop} />
+      </>
+    );
+  } else if (key === "social|friend") {
+    screen = (
+      <>
+        <Home initialName="" initialCode="" error={null} onCreate={noop} onJoin={noop} onContact={noop} />
+        <ProfileSheet userId="f2" state={null} signedIn presence={PRESENCE} onClose={noop} />
+      </>
+    );
+  } else if (key.startsWith("social|account-")) {
+    screen = (
+      <>
+        <Home initialName="" initialCode="" error={null} onCreate={noop} onJoin={noop} onContact={noop} />
+        <AccountSheet key={key} account={fakeAccount(lang)} state={null} presence={PRESENCE} onClose={noop} initialTab={key.slice(15) as never} />
+      </>
+    );
   } else if (!list) {
     screen = <p>Unknown screen {key}</p>;
   } else {
@@ -100,10 +236,27 @@ function One({ id }: { id: string }) {
   );
 }
 
+const SOCIAL = [
+  "social|welcome",
+  "social|welcome-join",
+  "social|home-guest",
+  "social|home-signed",
+  "social|about",
+  "social|lobby",
+  "social|lobby-guest",
+  "social|player",
+  "social|player-guest",
+  "social|friend",
+  "social|account-friends",
+  "social|account-profile",
+  "social|account-activity",
+  "social|account-board",
+];
+
 function Index() {
   const q = new URLSearchParams(location.search);
   const [ui, setUi] = useState<"auto" | Lang>((q.get("ui") as Lang) || "auto");
-  const keys = ["home", ...Object.keys(ALL).sort()];
+  const keys = ["home", ...SOCIAL, ...Object.keys(ALL).sort()];
   const [only, setOnly] = useState(q.get("f") ?? "");
   return (
     <main style={{ padding: 16, color: "#fff", fontFamily: "system-ui" }}>
