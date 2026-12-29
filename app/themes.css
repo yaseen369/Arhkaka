@@ -1791,3 +1791,25 @@ html[data-game] .theme-toggle {
   color: var(--lantern);
   font-weight: 800;
 }
+
+/* The courtyard keeps its size on wide screens (a laptop), and the ground runs
+   the full width under it. */
+.scene-home::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: calc(min(100vh, 215vw) * 0.14);
+  background: var(--sh-house, #16122c);
+}
+
+@media (min-width: 700px) {
+  .scene-home .scene-art {
+    top: auto;
+    height: min(100%, 720px);
+  }
+
+  .scene-home::after {
+    height: calc(min(100vh, 720px) * 0.14);
+  }
+}

@@ -346,7 +346,7 @@ function CourtyardMoon() {
 
 export function CourtyardArt() {
   return (
-      <svg className="scene-art" viewBox="0 0 400 860" preserveAspectRatio="xMidYMax slice">
+      <svg className="scene-art" viewBox="0 0 400 860" preserveAspectRatio="xMidYMax meet">
         <Stars n={60} seed={3} h={60} />
         {/* courtyard lights strung between the houses */}
         <path className="sc-wire" d="M70 664 Q 200 712 330 676" fill="none" strokeWidth="1.5" />
