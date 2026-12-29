@@ -7,6 +7,7 @@
 #   CLOUDFLARE_ACCOUNT_ID
 # Optional, a voice relay for phones on mobile data (see "Voice chat" in README.md):
 #   METERED_APP and METERED_API_KEY, or TURN_URLS, TURN_USERNAME and TURN_CREDENTIAL.
+# Optional, for saved game history with accounts: SUPABASE_SECRET_KEY.
 name: Check and deploy
 
 on:
@@ -47,11 +48,12 @@ jobs:
           TURN_CREDENTIAL: ${{ secrets.TURN_CREDENTIAL }}
           TURN_KEY_ID: ${{ secrets.TURN_KEY_ID }}
           TURN_KEY_API_TOKEN: ${{ secrets.TURN_KEY_API_TOKEN }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           WORKER: ${{ github.ref_name == 'main' && 'sahra' || 'sahra-preview' }}
         run: |
           npx wrangler deploy --name "$WORKER"
-          # Pass on whichever voice relay settings are set.
-          for name in METERED_APP METERED_API_KEY TURN_URLS TURN_USERNAME TURN_CREDENTIAL TURN_KEY_ID TURN_KEY_API_TOKEN; do
+          # Pass on whichever voice relay and account settings are set.
+          for name in METERED_APP METERED_API_KEY TURN_URLS TURN_USERNAME TURN_CREDENTIAL TURN_KEY_ID TURN_KEY_API_TOKEN SUPABASE_SECRET_KEY; do
             value="${!name}"
             if [ -n "$value" ]; then printf '%s' "$value" | npx wrangler secret put "$name" --name "$WORKER"; fi
           done
