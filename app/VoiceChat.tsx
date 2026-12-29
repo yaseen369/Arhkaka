@@ -9,6 +9,9 @@ import { Avatar } from "./components";
 import { useT, type StringKey } from "./i18n";
 import type { Voice } from "./voice";
 
+/** Brave's Shields can block the voice connections. */
+const isBrave = typeof navigator !== "undefined" && "brave" in navigator;
+
 function MicIcon({ off = false }: { off?: boolean }) {
   return (
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -214,6 +217,7 @@ function VoiceSheet({ state, voice, onClose }: { state: RoomView; voice: Voice; 
         {voice.joined && (voice.needsTap || Object.values(voice.links).includes("failed")) && (
           <div className="voice-trouble" role="status">
             <p>{voice.needsTap ? t("voiceNeedsTap") : voice.relay ? t("voiceFailedHelp") : t("voiceNoRelayHelp")}</p>
+            {!voice.needsTap && isBrave && <p>{t("voiceBraveHelp")}</p>}
             <button type="button" className="btn btn-primary" onClick={voice.retry}>
               {voice.needsTap ? t("voiceTapToHear") : t("voiceTryAgain")}
             </button>
