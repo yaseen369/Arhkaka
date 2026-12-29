@@ -6739,3 +6739,8 @@ html:not([data-game]) .lobby .action-bar {
 .welcome-card .pw-auth > .setting-hint:last-child {
   text-align: center;
 }
+.btn.pw-open {
+  font-size: 1rem;
+  font-weight: 700;
+  min-height: 52px;
+}

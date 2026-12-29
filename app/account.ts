@@ -27,10 +27,12 @@ export function supabase(): Promise<SupabaseClient> | null {
 
 /**
  * Accounts with a username and password. Supabase needs an email for these,
- * so each username gets a made-up address on a reserved domain that can
- * never receive mail. Nobody types or sees it.
+ * so each username gets a made-up address on this site's own domain, which has
+ * no mail server and so can never receive mail. Nobody types or sees it.
+ * (Supabase refuses reserved domains like .invalid, so it has to be a real one.)
+ * This needs "Confirm email" switched off in Supabase, so it never mails them.
  */
-const USER_DOMAIN = "users.arhkaka.invalid";
+const USER_DOMAIN = "arhkaka.yaseen369.workers.dev";
 export const USERNAME_RE = /^[a-z0-9][a-z0-9_.]{2,15}$/;
 export const cleanUsername = (u: string) => u.trim().toLowerCase();
 const loginEmail = (who: string) => (who.includes("@") ? who.trim() : `${cleanUsername(who)}@${USER_DOMAIN}`);
