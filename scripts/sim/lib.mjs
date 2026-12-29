@@ -7,6 +7,22 @@ import PartySocket from "partysocket";
 export const HOST = process.env.HOST ?? "localhost:1999";
 export const stats = { failures: 0, passed: 0 };
 
+/**
+ * `CAPTURE=1 npm run simulate` also keeps a few real room states from every
+ * game phase, as each player saw them, for the screen gallery
+ * (scripts/gallery.mjs). Keyed by game, phase and player.
+ */
+export const captured = new Map();
+function capture(state) {
+  if (!process.env.CAPTURE || !state) return;
+  const g = state.game;
+  const key = g ? `${g.id}|${g.phase}|${state.settings.lang}` : `lobby|lobby|${state.settings.lang}`;
+  const byPlayer = captured.get(key) ?? new Map();
+  if (!byPlayer.has(state.you) && byPlayer.size >= 4) return;
+  byPlayer.set(state.you, state);
+  captured.set(key, byPlayer);
+}
+
 export function newRoomCode() {
   return "T" + Math.random().toString(36).slice(2, 7).toUpperCase();
 }
@@ -29,7 +45,10 @@ export function connect(id, name, { create = false, room, lang = "en" } = {}) {
   p.sock.addEventListener("message", (e) => {
     p.raw.push(e.data);
     const msg = JSON.parse(e.data);
-    if (msg.type === "state") p.state = msg.state;
+    if (msg.type === "state") {
+      p.state = msg.state;
+      capture(msg.state);
+    }
     if (msg.type === "error") p.errors.push(msg.code);
     if (msg.type === "strokes") p.strokeMsgs.push(msg);
   });

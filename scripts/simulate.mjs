@@ -4,7 +4,8 @@
  *   2. npm run simulate   (in another)
  * Run one game only: npm run simulate -- friends
  */
-import { stats } from "./sim/lib.mjs";
+import { writeFileSync } from "node:fs";
+import { captured, stats } from "./sim/lib.mjs";
 
 const ALL = ["reconnect", "voice", "imposter", "friends", "bluff", "categories", "bomb", "teams", "wave", "spies", "turns", "feud", "werewolf", "estates"];
 const only = process.argv[2];
@@ -20,6 +21,13 @@ for (const name of games) {
   }
   console.log(`\n=== ${name} ===`);
   await mod.run();
+}
+
+if (process.env.CAPTURE) {
+  const out = {};
+  for (const [key, byPlayer] of captured) out[key] = [...byPlayer.values()];
+  writeFileSync(process.env.CAPTURE === "1" ? "scripts/gallery-states.json" : process.env.CAPTURE, JSON.stringify(out));
+  console.log(`\nSaved ${captured.size} screens for the gallery`);
 }
 
 console.log(stats.failures ? `\n${stats.failures} check(s) failed, ${stats.passed} passed` : `\nAll ${stats.passed} checks passed`);
