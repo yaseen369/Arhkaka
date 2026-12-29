@@ -11,6 +11,7 @@
  */
 import { createRoot } from "react-dom/client";
 import { useEffect, useMemo, useState } from "react";
+import { getBoard } from "../../content/estates";
 import "@fontsource-variable/baloo-bhaijaan-2";
 import "@fontsource-variable/rubik";
 import "../styles.css";
@@ -264,6 +265,8 @@ function One({ id }: { id: string }) {
         <AccountSheet key={key} account={fakeAccount(lang)} state={null} presence={PRESENCE} onClose={noop} initialTab={key.slice(15) as never} />
       </>
     );
+  } else if (key === "estates|walk") {
+    screen = <EstatesWalkDemo lang={lang} />;
   } else if (!list) {
     screen = <p>Unknown screen {key}</p>;
   } else {
@@ -297,7 +300,39 @@ function One({ id }: { id: string }) {
   );
 }
 
+/** Sudan Estates with a roll every few seconds, to watch the token walk square by square. */
+function EstatesWalkDemo({ lang }: { lang: Lang }) {
+  const base = named(ALL["estates|roll|en"][0], lang);
+  const [state, setState] = useState(base);
+  useEffect(() => {
+    const tick = setInterval(() => {
+      setState((st) => {
+        const g = st.game as unknown as { order: string[]; turn: string; die: number; players: Record<string, { pos: number }>; log: { seq: number; t: string; p: string; n: number }[]; phase: string; board: number };
+        const n = 1 + Math.floor(Math.random() * 6);
+        const who = g.turn;
+        const size = getBoard(g.board).length;
+        const seq = (g.log.at(-1)?.seq ?? 0) + 1;
+        const nextTurn = g.order[(g.order.indexOf(who) + 1) % g.order.length];
+        return {
+          ...st,
+          game: {
+            ...g,
+            phase: "roll",
+            die: n,
+            turn: nextTurn,
+            players: { ...g.players, [who]: { ...g.players[who], pos: (g.players[who].pos + n) % size } },
+            log: [...g.log, { seq, t: "roll", p: who, n }],
+          },
+        } as unknown as typeof st;
+      });
+    }, 4500);
+    return () => clearInterval(tick);
+  }, []);
+  return <GameScreen state={state} send={() => {}} clockOffset={0} listen={() => () => {}} />;
+}
+
 const SOCIAL = [
+  "estates|walk",
   "social|welcome",
   "social|welcome-join",
   "social|welcome-login",

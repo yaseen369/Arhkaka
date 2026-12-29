@@ -9,8 +9,9 @@ import type { EstatesEvent, EstatesView } from "../../../shared/types";
 import { getBoard } from "../../../content/estates";
 import { reducedMotion, sfx } from "../../fx";
 
-const ROLL_MS = 650;
-const HOP_MS = 150;
+/** How long the die tumbles, and how long the token takes for each square (slow enough to follow). */
+export const ROLL_MS = 900;
+export const HOP_MS = 360;
 
 /** Pip positions on a 3 × 3 grid. */
 const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -73,49 +74,61 @@ export function useHops(g: EstatesView): { at: Record<string, number>; moving: S
   const key = g.order.map((id) => target[id]).join(",");
   const [at, setAt] = useState<Record<string, number>>(target);
   const [moving, setMoving] = useState<Set<string>>(new Set());
-  const shown = useRef(at);
-  shown.current = at;
+  const shown = useRef<Record<string, number>>({ ...target });
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+
+  const place = (id: string, sq: number) => {
+    shown.current = { ...shown.current, [id]: sq };
+    setAt((a) => (a[id] === sq ? a : { ...a, [id]: sq }));
+  };
+  const setMove = (id: string, on: boolean) =>
+    setMoving((m) => {
+      if (m.has(id) === on) return m;
+      const n = new Set(m);
+      if (on) n.add(id);
+      else n.delete(id);
+      return n;
+    });
 
   useEffect(() => {
-    const timers: ReturnType<typeof setTimeout>[] = [];
     for (const id of g.order) {
-      const from = shown.current[id] ?? target[id];
       const to = target[id];
+      const from = shown.current[id] ?? to;
       if (from === to) continue;
+      // Each token walks on its own: a new move for one player never cuts another's walk short.
+      const running = timers.current.get(id);
+      if (running) clearTimeout(running);
       const steps = (to - from + BOARD_SIZE) % BOARD_SIZE;
-      const jailed = g.players[id].jail > 0;
-      if (reducedMotion() || jailed || steps > 7) {
-        setAt((a) => ({ ...a, [id]: to }));
+      // Long jumps (to the police station, a card sending you back) go straight there.
+      if (reducedMotion() || g.players[id].jail > 0 || steps > 12) {
+        timers.current.delete(id);
+        place(id, to);
+        setMove(id, false);
         continue;
       }
-      // Wait for the dice to land, then hop.
-      setMoving((m) => new Set(m).add(id));
-      for (let s = 1; s <= steps; s++) {
-        timers.push(
-          setTimeout(
-            () => {
-              setAt((a) => ({ ...a, [id]: (from + s) % BOARD_SIZE }));
-              sfx.tick();
-              if (s === steps)
-                setMoving((m) => {
-                  const n = new Set(m);
-                  n.delete(id);
-                  return n;
-                });
-            },
-            ROLL_MS + s * HOP_MS,
-          ),
-        );
-      }
+      setMove(id, true);
+      let s = 0;
+      const hop = () => {
+        s++;
+        place(id, (from + s) % BOARD_SIZE);
+        sfx.tick();
+        if (s < steps) timers.current.set(id, setTimeout(hop, HOP_MS));
+        else {
+          timers.current.delete(id);
+          setMove(id, false);
+        }
+      };
+      // Wait for the die to land first (or keep going if it was already walking).
+      timers.current.set(id, setTimeout(hop, running ? HOP_MS : ROLL_MS));
     }
-    return () => {
-      timers.forEach(clearTimeout);
-      // If interrupted (a new move arrived), jump to where things really are.
-      shown.current = target;
-      setAt(target);
-      setMoving(new Set());
-    };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(
+    () => () => {
+      for (const t of timers.current.values()) clearTimeout(t);
+    },
+    [],
+  );
 
   return { at, moving };
 }

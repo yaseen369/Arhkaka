@@ -351,6 +351,8 @@ export function EstatesScreen({ state, send, clockOffset }: GameProps) {
 
         <div className="est-center" dir={lang === "ar" ? "rtl" : "ltr"}>
           <Stage
+            walking={hops.moving.size > 0}
+            walker={[...hops.moving][0] ?? null}
             g={g}
             you={you}
             isTurn={isTurn}
@@ -433,7 +435,7 @@ export function EstatesScreen({ state, send, clockOffset }: GameProps) {
           <RoundFooter state={state} send={send} />
         </>
       ) : (
-        <ActionBar g={g} you={you} isTurn={isTurn} name={name} money={money} onAct={act} />
+        <ActionBar g={g} you={you} isTurn={isTurn} name={name} money={money} onAct={act} walking={hops.moving.size > 0} walker={[...hops.moving][0] ?? null} />
       )}
     </main>
   );
@@ -505,10 +507,15 @@ function Stage({
   money,
   onAct,
   say,
+  walking = false,
+  walker = null,
 }: {
+  walker?: string | null;
   g: EstatesView;
   you: string;
   isTurn: boolean;
+  /** The player whose turn it is is still walking to their square: hold the next step until they arrive. */
+  walking?: boolean;
   card: EstatesView["lastCard"];
   lastRoll: number;
   name: (id: string | null) => string;
@@ -521,7 +528,17 @@ function Stage({
     return <p className="est-bubble">{t("estWinner", { name: name(g.results.ranking[0].id) })}</p>;
   }
   const me = g.players[you];
-  const canRoll = isTurn && g.phase === "roll" && !me?.jail;
+  const canRoll = isTurn && g.phase === "roll" && !me?.jail && !walking;
+
+  // Still walking: show the die and the roll, nothing else yet.
+  if (walking && g.die) {
+    return (
+      <div className="est-stage">
+        <RollingDie n={g.die} rollSeq={lastRoll} />
+        <p className="est-bubble is-small is-walking">{t("estMoving", { name: name(walker ?? g.turn), n: g.die })}</p>
+      </div>
+    );
+  }
 
   // A place for sale: show its card.
   if (g.phase === "buy" && g.pending !== null) {
@@ -941,7 +958,11 @@ function ActionBar({
   name,
   money,
   onAct,
+  walking = false,
+  walker = null,
 }: {
+  walking?: boolean;
+  walker?: string | null;
   g: EstatesView;
   you: string;
   isTurn: boolean;
@@ -999,6 +1020,14 @@ function ActionBar({
     );
   }
 
+  if (walking && (g.phase === "buy" || g.phase === "roll")) {
+    return (
+      <footer className="action-bar">
+        <p className="action-note">{t("estMoving", { name: name(walker ?? g.turn), n: g.die ?? 0 })}</p>
+      </footer>
+    );
+  }
+
   if (!isTurn) {
     return (
       <footer className="action-bar">
@@ -1040,6 +1069,9 @@ function ActionBar({
     const price = priceOf(g.pending);
     return (
       <footer className="action-bar">
+        <p className="action-note">
+          {me.cash < price ? t("estCantAfford", { n: money(price - me.cash) }) : t("estAfterBuy", { n: money(me.cash - price) })}
+        </p>
         <div className="btn-row">
           <button type="button" className="btn btn-quiet" onClick={() => onAct({ type: "nobuy" })}>
             {t("estNoBuy")}
