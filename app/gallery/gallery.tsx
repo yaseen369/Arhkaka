@@ -176,7 +176,7 @@ function One({ id }: { id: string }) {
     screen = (
       <>
         <Home initialName="" initialCode="" error={null} onCreate={noop} onJoin={noop} onContact={noop} />
-        <AboutSheet onClose={noop} onContact={noop} />
+        <AboutSheet onClose={noop} />
       </>
     );
   } else if (key === "social|lobby" || key === "social|lobby-guest") {

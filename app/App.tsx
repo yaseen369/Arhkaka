@@ -294,7 +294,7 @@ export function App() {
         {session && state && <ReactionLayer state={state} listen={listen} />}
         <Toast message={toast} onDone={() => setToast(null)} />
         {themeOpen && <ThemeSheet theme={theme} onPick={setTheme} onClose={() => setThemeOpen(false)} />}
-        {aboutOpen && <AboutSheet onClose={() => setAboutOpen(false)} onContact={() => setContactOpen(true)} />}
+        {aboutOpen && <AboutSheet onClose={() => setAboutOpen(false)} />}
         {contactOpen && <ContactSheet state={session ? state : null} onClose={closeContact} />}
         {accountOpen && <AccountSheet account={account} state={session ? state : null} presence={presence} onClose={closeAccount} />}
         {invites

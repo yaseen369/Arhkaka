@@ -6,7 +6,7 @@ const PORTFOLIO = "https://yaseen369.github.io/";
 const FAQ = ["account", "free", "players", "voice", "data"] as const;
 const POLICIES = ["privacy", "terms"] as const;
 
-export function AboutSheet({ onClose, onContact }: { onClose: () => void; onContact: () => void }) {
+export function AboutSheet({ onClose }: { onClose: () => void }) {
   const { t } = useT();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -28,26 +28,12 @@ export function AboutSheet({ onClose, onContact }: { onClose: () => void; onCont
             <span className="about-dev-mark" aria-hidden="true">
               YA
             </span>
-            <div>
-              <p className="about-dev-name">{t("aboutDevName")}</p>
-              <p className="about-dev-role">{t("aboutDevRole")}</p>
-            </div>
+            <p className="about-dev-name">{t("aboutDevName")}</p>
           </div>
-          <p>{t("aboutDevText")}</p>
           <div className="about-actions">
             <a className="btn btn-primary" href={PORTFOLIO} target="_blank" rel="noopener">
               {t("aboutPortfolio")}
             </a>
-            <button
-              type="button"
-              className="btn btn-quiet"
-              onClick={() => {
-                onClose();
-                onContact();
-              }}
-            >
-              {t("aboutContact")}
-            </button>
           </div>
         </section>
 
