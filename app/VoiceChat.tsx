@@ -48,9 +48,9 @@ function SpeakerIcon({ off = false }: { off?: boolean }) {
  * you're in it shows everyone in the voice chat (lit up while they talk), with
  * Mute and Leave right there. Tapping the faces opens the full voice sheet.
  */
-export function VoiceBar({ state, voice }: { state: RoomView; voice: Voice }) {
+export function VoiceBar({ state, voice, initialOpen = false }: { state: RoomView; voice: Voice; initialOpen?: boolean }) {
   const { t } = useT();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [hint, setHint] = useState(() => load("arhkaka.voiceHint") !== "1");
   const closeHint = () => {
     save("arhkaka.voiceHint", "1");
@@ -69,7 +69,14 @@ export function VoiceBar({ state, voice }: { state: RoomView; voice: Voice }) {
         className={`voice-bar${voice.joined ? " is-in" : ""}${voice.speaking.size ? " is-live" : ""}${trouble ? " has-trouble" : ""}${inGame ? " is-compact" : ""}`}
         aria-label={t("voiceTitle")}
       >
-        <button type="button" className="voice-bar-main" onClick={() => setOpen(true)}>
+        <button
+          type="button"
+          className="voice-bar-main"
+          onClick={() => {
+            if (voice.needsTap) voice.retry();
+            setOpen(true);
+          }}
+        >
           <span className="voice-bar-icon" aria-hidden="true">
             <HeadsetIcon />
           </span>
@@ -80,7 +87,12 @@ export function VoiceBar({ state, voice }: { state: RoomView; voice: Voice }) {
           {members.length > 0 && (
             <span className="voice-bar-faces" aria-hidden="true">
               {members.slice(0, 4).map((m) => (
-                <span key={m.id} className={`voice-face${voice.speaking.has(m.id) ? " is-talking" : ""}${m.muted ? " is-muted" : ""}`}>
+                <span
+                  key={m.id}
+                  className={`voice-face${voice.speaking.has(m.id) ? " is-talking" : ""}${m.muted ? " is-muted" : ""}${
+                    voice.joined && m.id !== state.you && voice.links[m.id] !== "connected" ? ` is-${voice.links[m.id] === "failed" ? "failed" : "linking"}` : ""
+                  }`}
+                >
                   <Avatar player={person(m.id)} size={26} />
                 </span>
               ))}
@@ -172,8 +184,10 @@ function VoiceSheet({ state, voice, onClose }: { state: RoomView; voice: Voice; 
                         </span>
                       )}
                       {m.away && <span className="voice-tag is-away">{t("voiceAway")}</span>}
-                      {!m.away && !isMe && voice.joined && link && link !== "connected" && (
-                        <span className={`voice-tag is-${link}`}>{t(link === "failed" ? "voiceFailed" : "voiceConnecting")}</span>
+                      {!m.away && !isMe && voice.joined && (
+                        <span className={`voice-tag is-${link ?? "connecting"}`}>
+                          {t(link === "failed" ? "voiceFailed" : link === "connected" ? "voiceConnected" : "voiceConnecting")}
+                        </span>
                       )}
                     </span>
                   </span>
@@ -220,7 +234,14 @@ function VoiceSheet({ state, voice, onClose }: { state: RoomView; voice: Voice; 
             <MicIcon /> {voice.joining ? t("voiceJoining") : t("voiceJoin")}
           </button>
         )}
-        {voice.joined && <p className="hint-line voice-tip">{t("voiceTip")}</p>}
+        {voice.joined && (
+          <p className="hint-line voice-tip">
+            {t("voiceTip")}{" "}
+            <button type="button" className="btn-link" onClick={voice.testSound}>
+              {t("voiceTestSound")}
+            </button>
+          </p>
+        )}
       </section>
     </div>
   );

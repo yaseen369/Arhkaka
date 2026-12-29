@@ -40,11 +40,15 @@ export interface Voice {
   toggleSilence: (id: string) => void;
   /** Try failed connections again, and start any sound the browser held back. */
   retry: () => void;
+  /** Play a short beep, to check the phone's speaker and volume. */
+  testSound: () => void;
 }
 
 /** Sound level (RMS) that counts as talking, and how long the light stays on after it. */
 const SPEAK_LEVEL = 0.012;
 const SPEAK_HOLD_MS = 450;
+/** The same for other people, from the connection's own level (0 to 1). */
+const REMOTE_SPEAK_LEVEL = 0.02;
 const STUN_ONLY: RTCConfiguration = { iceServers: [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }] };
 
 async function fetchIce(): Promise<RTCConfiguration> {
@@ -95,7 +99,6 @@ export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, l
   const stream = useRef<MediaStream | null>(null);
   const mesh = useRef<VoiceMesh | null>(null);
   const audios = useRef(new Map<string, HTMLAudioElement>());
-  const analysers = useRef(new Map<string, AnalyserNode>());
   const audioCtx = useRef<AudioContext | null>(null);
   const myAnalyser = useRef<AnalyserNode | null>(null);
   const joinedRef = useRef(false);
@@ -119,24 +122,23 @@ export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, l
         audio = document.createElement("audio");
         audio.autoplay = true;
         audio.setAttribute("playsinline", "");
-        audio.style.display = "none";
+        audio.setAttribute("aria-hidden", "true");
+        // Kept in the page but out of sight: some browsers won't play an element that isn't rendered.
+        audio.style.cssText = "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;left:0";
         document.body.appendChild(audio);
         audios.current.set(id, audio);
       }
       audio.muted = silencedRef.current.has(id);
+      audio.volume = 1;
       if (audio.srcObject !== remote) audio.srcObject = remote;
+      const el = audio;
+      // Their sound can arrive a moment after the connection: start playing again when it does.
+      for (const track of remote.getAudioTracks()) track.addEventListener("unmute", () => play(el));
       play(audio);
-      const ctx = audioCtx.current;
-      if (ctx) {
-        try {
-          const a = ctx.createAnalyser();
-          a.fftSize = 512;
-          ctx.createMediaStreamSource(remote).connect(a);
-          analysers.current.set(id, a);
-        } catch {
-          /* speaking light only */
-        }
-      }
+      // Note: the incoming sound is NOT routed through the page's sound engine
+      // (Web Audio). On iPhones and Safari that silences the audio element, which
+      // was why people could talk but nobody heard them. Speaking lights read
+      // the level from the connection instead (VoiceMesh.levels).
     },
     [play],
   );
@@ -148,7 +150,6 @@ export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, l
       audio.remove();
     }
     audios.current.delete(id);
-    analysers.current.delete(id);
     setLinks((l) => {
       if (!(id in l)) return l;
       const n = { ...l };
@@ -205,7 +206,7 @@ export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, l
     const tick = setInterval(() => {
       const t = Date.now();
       if (myAnalyser.current && !mutedRef.current && level(myAnalyser.current, buf) > SPEAK_LEVEL) lastLoud.set(meRef.current, t);
-      for (const [id, a] of analysers.current) if (level(a, buf) > SPEAK_LEVEL) lastLoud.set(id, t);
+      for (const [id, lvl] of mesh.current?.levels() ?? []) if (lvl > REMOTE_SPEAK_LEVEL) lastLoud.set(id, t);
       const now = new Set([...lastLoud].filter(([, at]) => t - at < SPEAK_HOLD_MS).map(([id]) => id));
       setSpeaking((prev) => (prev.size === now.size && [...now].every((x) => prev.has(x)) ? prev : now));
     }, 100);
@@ -332,6 +333,30 @@ export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, l
     mesh.current?.retry();
   }, [play]);
 
+  const testSound = useCallback(() => {
+    let ctx = audioCtx.current;
+    try {
+      if (!ctx) {
+        const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        ctx = new Ctx();
+      }
+      void ctx.resume();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = 660;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.5);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.55);
+      if (ctx !== audioCtx.current) setTimeout(() => ctx?.close().catch(() => {}), 800);
+    } catch {
+      /* no sound engine */
+    }
+    for (const a of audios.current.values()) play(a);
+  }, [play]);
+
   // The browser held the sound back: the next tap anywhere starts it.
   useEffect(() => {
     if (!needsTap) return;
@@ -350,5 +375,5 @@ export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, l
   }, [code, stopAll]);
   useEffect(() => () => stopAll(), [stopAll]);
 
-  return { supported, joined, joining, muted, error, speaking, silenced, links, relay, needsTap, join, leave, toggleMute, toggleSilence, retry };
+  return { supported, joined, joining, muted, error, speaking, silenced, links, relay, needsTap, join, leave, toggleMute, toggleSilence, retry, testSound };
 }

@@ -106,6 +106,26 @@ export class VoiceMesh {
     }
   }
 
+  /**
+   * How loud each person's incoming sound is right now (0 to 1), read from
+   * the connection itself, so the speaking lights never touch the sound
+   * that plays (some phones go silent when a page analyses incoming audio).
+   */
+  levels(): Map<string, number> {
+    const out = new Map<string, number>();
+    for (const [id, p] of this.peers) {
+      let lvl = 0;
+      for (const r of p.pc.getReceivers?.() ?? []) {
+        if (r.track?.kind !== "audio") continue;
+        for (const src of r.getSynchronizationSources?.() ?? []) {
+          if (typeof src.audioLevel === "number" && Date.now() - src.timestamp < 1000) lvl = Math.max(lvl, src.audioLevel);
+        }
+      }
+      out.set(id, lvl);
+    }
+    return out;
+  }
+
   /** Try every failed connection again now (the player tapped "try again"). */
   retry() {
     for (const [id, p] of this.peers) {

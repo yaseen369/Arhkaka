@@ -30,10 +30,13 @@ export function Lobby({
   send,
   signedIn = false,
   presence = {},
+  initialSetup = false,
 }: {
   state: RoomView;
   send: (m: ClientMsg) => void;
   signedIn?: boolean;
+  /** Gallery only: open the settings step. */
+  initialSetup?: boolean;
   presence?: Record<string, PresenceStatus>;
 }) {
   const { t } = useT();
@@ -41,6 +44,7 @@ export function Lobby({
   const [showQr, setShowQr] = useState(false);
   const roomUrl = `${window.location.origin}/?room=${state.code}`;
   const [how, setHow] = useState(false);
+  const [setup, setSetup] = useState(initialSetup);
   const [openPlayer, setOpenPlayer] = useState<string | null>(null);
   const shown = state.players.find((p) => p.id === openPlayer);
   const isHost = state.you === state.hostId;
@@ -196,24 +200,6 @@ export function Lobby({
 
       {isTeamGame(settings.game) && <TeamsPanel state={state} send={send} isHost={isHost} />}
 
-      <section className="block">
-        <h2 className="block-title">{t("settings")}</h2>
-        <GameSettings settings={settings} disabled={!isHost} set={set} />
-        {/* Sudan Estates shows each player the board in their own language. */}
-        {settings.game !== "estates" && <div className="setting">
-          <p className="setting-label">{t("contentLangLabel")}</p>
-          <Segmented
-            label={t("contentLangLabel")}
-            value={settings.lang}
-            disabled={!isHost}
-            onChange={(v) => set({ lang: v })}
-            options={[
-              { value: "ar", label: t("langAr") },
-              { value: "en", label: t("langEn") },
-            ]}
-          />
-        </div>}
-      </section>
       </div>
 
       <footer className="action-bar">
@@ -223,17 +209,100 @@ export function Lobby({
             <button
               type="button"
               className="btn btn-primary btn-big"
-              disabled={!canStart}
-              onClick={() => send({ type: "start" })}
+              onClick={() => setSetup(true)}
             >
-              {t("start")}
+              {t("nextSettings")}
             </button>
           </>
         ) : (
           <p className="action-note">{t("waitingForHost", { name: nameOf(state.players, state.hostId) })}</p>
         )}
       </footer>
+
+      {isHost && setup && (
+        <GameSetupSheet
+          settings={settings}
+          set={set}
+          canStart={canStart}
+          note={canStart ? null : t("needPlayers", { min, n: online })}
+          onBack={() => setSetup(false)}
+          onStart={() => {
+            setSetup(false);
+            send({ type: "start" });
+          }}
+        />
+      )}
     </main>
+  );
+}
+
+/** The step between picking a game and starting it: only that game's own options. */
+function GameSetupSheet({
+  settings,
+  set,
+  canStart,
+  note,
+  onBack,
+  onStart,
+}: {
+  settings: RoomSettings;
+  set: (s: Partial<RoomSettings>) => void;
+  canStart: boolean;
+  note: string | null;
+  onBack: () => void;
+  onStart: () => void;
+}) {
+  const { t } = useT();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onBack();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onBack]);
+  const game = t(`game_${settings.game}` as StringKey);
+  return (
+    <div className="sheet-backdrop" onClick={onBack}>
+      <section
+        className="sheet setup-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="setup-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="sheet-head setup-head">
+          <GameMark id={settings.game} />
+          <h2 id="setup-title" className="block-title">
+            {t("setupTitle", { game })}
+          </h2>
+          <button type="button" className="btn-link" onClick={onBack}>
+            {t("setupBack")}
+          </button>
+        </div>
+        <div className="setup-body">
+          <GameSettings settings={settings} disabled={false} set={set} />
+          {/* Sudan Estates shows each player the board in their own language. */}
+          {settings.game !== "estates" && (
+            <div className="setting">
+              <p className="setting-label">{t("contentLangLabel")}</p>
+              <Segmented
+                label={t("contentLangLabel")}
+                value={settings.lang}
+                onChange={(v) => set({ lang: v })}
+                options={[
+                  { value: "ar", label: t("langAr") },
+                  { value: "en", label: t("langEn") },
+                ]}
+              />
+            </div>
+          )}
+        </div>
+        <div className="setup-foot">
+          {note && <p className="action-note">{note}</p>}
+          <button type="button" className="btn btn-primary btn-big" disabled={!canStart} onClick={onStart}>
+            {t("start")}
+          </button>
+        </div>
+      </section>
+    </div>
   );
 }
 

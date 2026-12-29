@@ -126,7 +126,7 @@ const fakeAccount = (lang: Lang): Account =>
 /* A pretend voice chat for the voice bar: ~v0 not joined, ~v1 joined and talking, ~v2 joined and muted. */
 function fakeVoice(mode: string, state: RoomView): Voice {
   const ids = state.players.map((p) => p.id);
-  const joined = mode === "1" || mode === "2";
+  const joined = mode === "1" || mode === "2" || mode === "3";
   return {
     supported: true,
     joined,
@@ -135,7 +135,9 @@ function fakeVoice(mode: string, state: RoomView): Voice {
     error: null,
     speaking: new Set(joined ? [ids[1] ?? ids[0], ...(mode === "1" ? [state.you] : [])] : [ids[1] ?? ids[0]]),
     silenced: new Set(),
-    links: {},
+    links: joined
+      ? Object.fromEntries(ids.filter((x) => x !== state.you).map((x, i) => [x, mode === "3" ? (i === 0 ? "connecting" : "failed") : "connected"]))
+      : {},
     relay: true,
     needsTap: false,
     join: async () => {},
@@ -143,6 +145,7 @@ function fakeVoice(mode: string, state: RoomView): Voice {
     toggleMute: () => {},
     toggleSilence: () => {},
     retry: () => {},
+    testSound: () => {},
   } as unknown as Voice;
 }
 
@@ -212,6 +215,11 @@ function One({ id }: { id: string }) {
     );
   } else if (key === "social|lobby" || key === "social|lobby-guest") {
     screen = <Lobby state={lobbyState()} send={noop} signedIn={key === "social|lobby"} presence={PRESENCE} />;
+  } else if (key.startsWith("social|setup-")) {
+    const base = lobbyState();
+    const game = key.slice("social|setup-".length) as RoomView["settings"]["game"];
+    const state = { ...base, you: base.hostId, settings: { ...base.settings, game } } as RoomView;
+    screen = <Lobby state={state} send={noop} signedIn presence={PRESENCE} initialSetup />;
   } else if (key === "social|player" || key === "social|player-guest") {
     const state = lobbyState();
     const p = state.players[key === "social|player" ? 1 : 2];
@@ -261,7 +269,7 @@ function One({ id }: { id: string }) {
             </button>
           </span>
         </nav>
-        {voiceState && <VoiceBar state={voiceState} voice={fakeVoice(vmode, voiceState)} />}
+        {voiceState && <VoiceBar state={voiceState} voice={fakeVoice(vmode === "4" ? "3" : vmode, voiceState)} initialOpen={vmode === "4"} />}
         {screen}
       </div>
     </LangContext.Provider>
@@ -276,6 +284,11 @@ const SOCIAL = [
   "social|about",
   "social|lobby",
   "social|lobby-guest",
+  "social|setup-imposter",
+  "social|setup-categories",
+  "social|setup-bomb",
+  "social|setup-estates",
+  "social|setup-spies",
   "social|player",
   "social|player-guest",
   "social|friend",
