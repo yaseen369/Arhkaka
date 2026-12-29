@@ -63,7 +63,21 @@ export interface Env {
   ASSETS: Fetcher;
   /** Supabase secret key (optional): `npx wrangler secret put SUPABASE_SECRET_KEY`. */
   SUPABASE_SECRET_KEY?: string;
-  /** Cloudflare Realtime TURN key (optional), for voice chat across mobile networks. */
+  /**
+   * A voice relay (TURN) for phones that can't reach each other directly
+   * (most mobile networks). Optional; any one of these is enough:
+   *  - Metered (free plan, no card): METERED_APP (the "yourapp" in
+   *    yourapp.metered.live) and METERED_API_KEY (a TURN credential's API key)
+   *  - Any TURN server with a fixed login (e.g. ExpressTURN's free plan):
+   *    TURN_URLS (comma-separated, like turn:relay1.expressturn.com:3478),
+   *    TURN_USERNAME, TURN_CREDENTIAL
+   *  - Cloudflare Realtime TURN: TURN_KEY_ID and TURN_KEY_API_TOKEN
+   */
+  METERED_APP?: string;
+  METERED_API_KEY?: string;
+  TURN_URLS?: string;
+  TURN_USERNAME?: string;
+  TURN_CREDENTIAL?: string;
   TURN_KEY_ID?: string;
   TURN_KEY_API_TOKEN?: string;
 }
@@ -507,35 +521,59 @@ const VOICE_GRACE_MS = 15_000;
 const STUN_ONLY = { iceServers: [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }] };
 let turnCache: { at: number; body: string } | null = null;
 
+type IceServer = { urls: string | string[]; username?: string; credential?: string };
+
+/** Browsers block port 53: leave those addresses out. */
+const usable = (servers: IceServer[]) =>
+  servers
+    .map((x) => ({ ...x, urls: (Array.isArray(x.urls) ? x.urls : [x.urls]).filter((u) => typeof u === "string" && !/:53(\?|$)/.test(u)) }))
+    .filter((x) => x.urls.length > 0);
+
+/** Relay servers from whichever provider is set up (see Env). */
+async function relayServers(env: Env): Promise<IceServer[]> {
+  const out: IceServer[] = [];
+  if (env.TURN_URLS && env.TURN_USERNAME && env.TURN_CREDENTIAL) {
+    const urls = env.TURN_URLS.split(",").map((u) => u.trim()).filter(Boolean);
+    if (urls.length) out.push({ urls, username: env.TURN_USERNAME, credential: env.TURN_CREDENTIAL });
+  }
+  if (env.METERED_APP && env.METERED_API_KEY) {
+    try {
+      const app = env.METERED_APP.replace(/^https?:\/\//, "").replace(/\.metered\.live.*$/, "");
+      if (/^[a-z0-9-]+$/i.test(app)) {
+        const r = await fetch(`https://${app}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(env.METERED_API_KEY)}`);
+        if (r.ok) out.push(...((await r.json()) as IceServer[]).filter((x) => x.username));
+      }
+    } catch {
+      /* try the others */
+    }
+  }
+  if (env.TURN_KEY_ID && env.TURN_KEY_API_TOKEN) {
+    try {
+      const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${env.TURN_KEY_API_TOKEN}`, "content-type": "application/json" },
+        body: JSON.stringify({ ttl: 86400 }),
+      });
+      if (r.ok) out.push(...((await r.json()) as { iceServers: IceServer[] }).iceServers.filter((x) => x.username));
+    } catch {
+      /* try the others */
+    }
+  }
+  return usable(out);
+}
+
 /**
- * ICE servers for the voice chat. With a Cloudflare TURN key (TURN_KEY_ID and
- * TURN_KEY_API_TOKEN secrets) phones that can't reach each other directly
- * (most mobile networks) talk through Cloudflare's relay; otherwise STUN only.
+ * ICE servers for the voice chat: free STUN, plus a relay when one is set up
+ * (see Env). Relay logins last a day or more; hand out the same ones for an
+ * hour to keep the providers' API calls down.
  */
 async function iceServers(env: Env): Promise<Response> {
   const headers = { "content-type": "application/json", "cache-control": "no-store" };
-  if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return new Response(JSON.stringify(STUN_ONLY), { headers });
-  // Credentials last a day; hand out the same ones for an hour to keep API calls down.
   if (turnCache && Date.now() - turnCache.at < 3600_000) return new Response(turnCache.body, { headers });
-  try {
-    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${env.TURN_KEY_API_TOKEN}`, "content-type": "application/json" },
-      body: JSON.stringify({ ttl: 86400 }),
-    });
-    if (!r.ok) throw new Error(`TURN ${r.status}`);
-    const data = (await r.json()) as { iceServers: { urls: string | string[]; username?: string; credential?: string }[] };
-    // Browsers block port 53: leave those addresses out.
-    const servers = data.iceServers.map((s) => ({
-      ...s,
-      urls: (Array.isArray(s.urls) ? s.urls : [s.urls]).filter((u) => !/:53(\?|$)/.test(u)),
-    }));
-    const body = JSON.stringify({ iceServers: servers });
-    turnCache = { at: Date.now(), body };
-    return new Response(body, { headers });
-  } catch {
-    return new Response(JSON.stringify(STUN_ONLY), { headers });
-  }
+  const relays = await relayServers(env);
+  const body = JSON.stringify({ iceServers: [...STUN_ONLY.iceServers, ...relays] });
+  if (relays.length) turnCache = { at: Date.now(), body };
+  return new Response(body, { headers });
 }
 
 export default {

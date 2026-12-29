@@ -65,11 +65,13 @@ Anyone in a room can tap the headset button at the top to join the room's voice 
 
 Audio goes straight from phone to phone (WebRTC); the room server only passes the set-up messages along and keeps the list of who is in the voice chat. It needs https (the deployed site) or localhost; phones testing over Wi‑Fi at `http://192.168…` can't use the microphone.
 
-Phones on mobile networks often can't reach each other directly and need a relay (TURN). Cloudflare's is free for the first 1,000 GB a month (voice uses very little). To turn it on:
+Phones on mobile networks often can't reach each other directly and need a relay (TURN). Set up any one of these (no card needed for the first two):
 
-1. In the Cloudflare dashboard, go to **Realtime → TURN Server** and create a TURN key. You get a **Turn Token ID** and an **API token**.
-2. `npx wrangler secret put TURN_KEY_ID` (paste the Token ID), then `npx wrangler secret put TURN_KEY_API_TOKEN` (paste the API token).
-3. `npm run deploy`.
+- **Metered** (free plan): sign up at metered.ca, create a TURN credential, then set `METERED_APP` (the `yourapp` part of `yourapp.metered.live`) and `METERED_API_KEY` (that credential's API key).
+- **Any TURN server with a fixed login**, like ExpressTURN's free plan: set `TURN_URLS` (comma-separated, for example `turn:relay1.expressturn.com:3478`), `TURN_USERNAME` and `TURN_CREDENTIAL`.
+- **Cloudflare Realtime TURN**: set `TURN_KEY_ID` and `TURN_KEY_API_TOKEN`.
+
+Add them as repository secrets on GitHub (the deploy passes them on), or with `npx wrangler secret put NAME`. Several can be set at once; phones use whichever works.
 
 Without these, voice still works when the phones can reach each other (same Wi‑Fi, most home internet), using free STUN servers.
 

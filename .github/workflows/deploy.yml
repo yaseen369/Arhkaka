@@ -5,7 +5,8 @@
 # Needs two repository secrets (Settings -> Secrets and variables -> Actions):
 #   CLOUDFLARE_API_TOKEN  (a token from the "Edit Cloudflare Workers" template)
 #   CLOUDFLARE_ACCOUNT_ID
-# Optional, for voice chat on mobile networks: TURN_KEY_ID and TURN_KEY_API_TOKEN.
+# Optional, a voice relay for phones on mobile data (see "Voice chat" in README.md):
+#   METERED_APP and METERED_API_KEY, or TURN_URLS, TURN_USERNAME and TURN_CREDENTIAL.
 name: Check and deploy
 
 on:
@@ -39,12 +40,18 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          METERED_APP: ${{ secrets.METERED_APP }}
+          METERED_API_KEY: ${{ secrets.METERED_API_KEY }}
+          TURN_URLS: ${{ secrets.TURN_URLS }}
+          TURN_USERNAME: ${{ secrets.TURN_USERNAME }}
+          TURN_CREDENTIAL: ${{ secrets.TURN_CREDENTIAL }}
           TURN_KEY_ID: ${{ secrets.TURN_KEY_ID }}
           TURN_KEY_API_TOKEN: ${{ secrets.TURN_KEY_API_TOKEN }}
           WORKER: ${{ github.ref_name == 'main' && 'sahra' || 'sahra-preview' }}
         run: |
           npx wrangler deploy --name "$WORKER"
-          if [ -n "$TURN_KEY_ID" ] && [ -n "$TURN_KEY_API_TOKEN" ]; then
-            printf '%s' "$TURN_KEY_ID" | npx wrangler secret put TURN_KEY_ID --name "$WORKER"
-            printf '%s' "$TURN_KEY_API_TOKEN" | npx wrangler secret put TURN_KEY_API_TOKEN --name "$WORKER"
-          fi
+          # Pass on whichever voice relay settings are set.
+          for name in METERED_APP METERED_API_KEY TURN_URLS TURN_USERNAME TURN_CREDENTIAL TURN_KEY_ID TURN_KEY_API_TOKEN; do
+            value="${!name}"
+            if [ -n "$value" ]; then printf '%s' "$value" | npx wrangler secret put "$name" --name "$WORKER"; fi
+          done
