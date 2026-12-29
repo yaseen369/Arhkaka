@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ErrorCode, Lang } from "../shared/types";
 import { Confetti } from "./Confetti";
 import { AccountSheet } from "./AccountSheet";
@@ -17,7 +17,7 @@ import { setMuted, sfx, unlockAudio, useMuted } from "./fx";
 import { useGameFx } from "./useGameFx";
 import { useWakeLock } from "./useWakeLock";
 import { Toast } from "./components";
-import { LangContext, browserLang, makeT, type StringKey } from "./i18n";
+import { LangContext, browserLang, makeT, useT, type StringKey } from "./i18n";
 import { Home } from "./screens/Home";
 import { GameScreen } from "./screens/games";
 import { Lobby } from "./screens/Lobby";
@@ -113,6 +113,27 @@ export function App() {
   useWakeLock(!!session && !!state);
   const presence = usePresence(account.user?.id ?? null, !session ? "online" : state?.game ? "playing" : "room");
 
+  // Tell players when the host role or the room lock changes.
+  const hostId = state?.hostId ?? null;
+  const locked = state?.locked ?? false;
+  const prevRoom = useRef<{ host: string | null; locked: boolean } | null>(null);
+  useEffect(() => {
+    if (!state) {
+      prevRoom.current = null;
+      return;
+    }
+    const prev = prevRoom.current;
+    prevRoom.current = { host: hostId, locked };
+    if (!prev) return;
+    if (prev.host !== hostId && hostId) {
+      const name = state.players.find((p) => p.id === hostId)?.name ?? "";
+      setToast(hostId === state.you ? t("toastYouHost") : t("toastNewHost", { name }));
+    } else if (prev.locked !== locked && state.hostId !== state.you) {
+      setToast(locked ? t("toastLocked") : t("toastUnlocked"));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hostId, locked, !!state]);
+
   // A new game (or going back to the lobby) starts at the top of the page, not
   // wherever the long lobby list was scrolled to.
   const screenKey = !session ? "home" : !state ? "wait" : state.game ? `${state.game.id}:${state.game.round}` : "lobby";
@@ -172,6 +193,7 @@ export function App() {
   if (!session && account.enabled && !account.ready) {
     screen = (
       <main className="screen center">
+        <span className="spinner" aria-hidden="true" />
         <p className="loading">{t("connecting")}</p>
       </main>
     );
@@ -208,11 +230,7 @@ export function App() {
       />
     );
   } else if (!state) {
-    screen = (
-      <main className="screen center">
-        <p className="loading">{t("connecting")}</p>
-      </main>
-    );
+    screen = <Joining code={session.code} onBack={leave} />;
   } else if (state.game) {
     screen = <GameScreen state={state} send={send} clockOffset={clockOffset} listen={listen} />;
   } else {
@@ -340,5 +358,29 @@ export function App() {
         <Confetti />
       </div>
     </LangContext.Provider>
+  );
+}
+
+/** While the room connects: a spinner, the code, and a way back if it takes too long. */
+function Joining({ code, onBack }: { code: string; onBack: () => void }) {
+  const { t } = useT();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setSlow(true), 8000);
+    return () => clearTimeout(id);
+  }, []);
+  return (
+    <main className="screen center joining" aria-busy="true">
+      <span className="spinner" aria-hidden="true" />
+      <p className="joining-title">{t("joiningRoom", { code })}</p>
+      {slow && (
+        <div className="joining-slow" role="status">
+          <p>{t("joiningSlow")}</p>
+          <button type="button" className="btn btn-quiet" onClick={onBack}>
+            {t("joiningBack")}
+          </button>
+        </div>
+      )}
+    </main>
   );
 }
