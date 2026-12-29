@@ -1,5 +1,5 @@
 {
-  "name": "sahra",
+  "name": "arhkaka",
   "version": "0.1.0",
   "description": "Sahra: multiplayer party games for phones, in Arabic and English. Runs on Cloudflare (Workers + Durable Objects via PartyServer).",
   "scripts": {
