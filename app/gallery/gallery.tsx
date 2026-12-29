@@ -60,7 +60,7 @@ function One({ id }: { id: string }) {
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-    if (shell) document.documentElement.dataset.shell = shell;
+    document.documentElement.dataset.shell = shell || "sand";
   }, [lang, shell]);
   const list = ALL[key];
   const noop = () => {};

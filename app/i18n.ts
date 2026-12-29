@@ -9,6 +9,14 @@ import type { Lang } from "../shared/types";
 
 const en = {
   appName: "Arhkaka",
+  themeTitle: "Colours",
+  themeButton: "Change colours",
+  theme_sand: "Sand and clay",
+  theme_coral: "Charcoal and coral",
+  theme_nile: "Nile green and gold",
+  theme_copper: "Midnight and copper",
+  theme_henna: "Henna red and gold",
+  theme_neon: "Black and yellow",
   switchLang: "العربية",
   tagline: "Party games on everyone's phones. Make a room, share the code, play.",
   homeGamesTitle: "{n} games for tonight",
@@ -603,6 +611,14 @@ export type StringKey = keyof typeof en;
 
 const ar: Record<StringKey, string> = {
   appName: "ارحكاكا",
+  themeTitle: "الألوان",
+  themeButton: "غيّر الألوان",
+  theme_sand: "رملي وطيني",
+  theme_coral: "فحمي ومرجاني",
+  theme_nile: "أخضر النيل وذهبي",
+  theme_copper: "كحلي ونحاسي",
+  theme_henna: "أحمر الحنّة وذهبي",
+  theme_neon: "أسود وأصفر",
   switchLang: "English",
   tagline: "ألعاب جماعية على جوالاتكم. افتح غرفة، شارك الرمز، والعبوا.",
   homeGamesTitle: "{n} لعبة لسهرتكم",

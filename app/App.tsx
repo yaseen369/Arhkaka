@@ -5,6 +5,8 @@ import { AccountSheet } from "./AccountSheet";
 import { useAccount, useInvites } from "./account";
 import { Avatar } from "./components";
 import { ContactSheet } from "./ContactSheet";
+import { ThemeSheet } from "./ThemeSheet";
+import { loadTheme } from "./theme";
 import { VoiceButtons } from "./VoiceChat";
 import { useVoice } from "./voice";
 import { setMuted, sfx, unlockAudio, useMuted } from "./fx";
@@ -61,6 +63,8 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [linkCode, setLinkCode] = useState(roomFromUrl);
   const [contactOpen, setContactOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const [theme, setTheme] = useState(loadTheme);
   const [accountOpen, setAccountOpen] = useState(false);
   const closeAccount = useCallback(() => setAccountOpen(false), []);
   const account = useAccount();
@@ -226,6 +230,14 @@ export function App() {
                 )}
               </svg>
             </button>
+            <button type="button" className="theme-toggle" onClick={() => setThemeOpen(true)} aria-label={t("themeButton")} title={t("themeButton")}>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.8 1.7-1.6 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.6 1.7-1.6H16a5 5 0 0 0 5-5c0-4-4-7.4-9-7.4z" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                <circle cx="7.5" cy="11" r="1.5" fill="currentColor" />
+                <circle cx="10.5" cy="7" r="1.5" fill="currentColor" />
+                <circle cx="15" cy="7.5" r="1.5" fill="currentColor" />
+              </svg>
+            </button>
             <button type="button" className="btn-link contact-link" onClick={() => setContactOpen(true)}>
               {t("contactLink")}
             </button>
@@ -246,6 +258,7 @@ export function App() {
         )}
         {screen}
         <Toast message={toast} onDone={() => setToast(null)} />
+        {themeOpen && <ThemeSheet theme={theme} onPick={setTheme} onClose={() => setThemeOpen(false)} />}
         {contactOpen && <ContactSheet state={session ? state : null} onClose={closeContact} />}
         {accountOpen && <AccountSheet account={account} state={session ? state : null} onClose={closeAccount} />}
         {invites
