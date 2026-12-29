@@ -1520,3 +1520,9 @@ html[data-game="wave"] .btn-bet {
   text-align: end;
   white-space: normal;
 }
+
+.sc-moon-top {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  inset-inline-start: 4px;
+}

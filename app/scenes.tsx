@@ -322,23 +322,32 @@ export function NightCourtyard() {
   return createPortal(
     <div className="scene scene-home" aria-hidden="true">
       <CourtyardArt />
+      <CourtyardMoon />
     </div>,
     document.body,
+  );
+}
+
+/* The moon hangs from the top of the screen, so a wide or short screen never crops it. */
+function CourtyardMoon() {
+  return (
+    <svg className="sc-moon-top" viewBox="0 0 120 120" width="120" height="120">
+      <defs>
+        <radialGradient id="sc-hmoon" cx="50%" cy="50%" r="50%">
+          <stop offset="0.45" stopColor="#ffe9b0" stopOpacity="0.32" />
+          <stop offset="1" stopColor="#ffe9b0" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <circle cx="60" cy="60" r="54" fill="url(#sc-hmoon)" />
+      <path d="M60 36 a 24 24 0 1 0 18 40 a 20 20 0 1 1 -18 -40 z" fill="#ffe9b0" />
+    </svg>
   );
 }
 
 export function CourtyardArt() {
   return (
       <svg className="scene-art" viewBox="0 0 400 860" preserveAspectRatio="xMidYMax slice">
-        <defs>
-          <radialGradient id="sc-hmoon" cx="50%" cy="50%" r="50%">
-            <stop offset="0.45" stopColor="#ffe9b0" stopOpacity="0.32" />
-            <stop offset="1" stopColor="#ffe9b0" stopOpacity="0" />
-          </radialGradient>
-        </defs>
         <Stars n={60} seed={3} h={60} />
-        <circle cx="56" cy="100" r="54" fill="url(#sc-hmoon)" />
-        <path d="M56 76 a 24 24 0 1 0 18 40 a 20 20 0 1 1 -18 -40 z" fill="#ffe9b0" />
         {/* courtyard lights strung between the houses */}
         <path d="M70 664 Q 200 712 330 676" fill="none" stroke="#5d538f" strokeWidth="1.5" />
         {[96, 136, 176, 216, 256, 296].map((x, i) => {
