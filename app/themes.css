@@ -1625,3 +1625,115 @@ html[data-shell="coral"]:not([data-game]) {
   --sh-card-edge: rgba(255, 255, 255, 0.08);
   --sh-shadow: rgba(0, 0, 0, 0.55);
 }
+
+/* Midnight and copper: deep night-sky blue with warm copper. */
+html[data-shell="copper"]:not([data-game]) {
+  --night: #0f1b2d;
+  --dusk: #172840;
+  --dusk-2: #213753;
+  --rule: #2f4a6b;
+  --ink: #f2f5fa;
+  --muted: #9fb2cc;
+  --lantern: #e3894f;
+  --lantern-deep: #b9612c;
+  --lantern-ink: #ffffff;
+  --rose: #ff6f7d;
+  --rose-deep: #d94b5b;
+  --mint: #4fd6c0;
+  --sky: #7fb8ff;
+  --sh-bg: linear-gradient(180deg, #0a1322 0%, #12223a 60%, #0c1828 100%);
+  --sh-house: #060d18;
+  --sh-wire: #3a5578;
+  --sh-window: #e3894f;
+  --sh-word: linear-gradient(180deg, #f6c39a 10%, #e3894f 55%, #b9612c 100%);
+  --sh-glow: rgba(227, 137, 79, 0.3);
+  --sh-title: #f6d3b6;
+  --sh-card: rgba(15, 27, 45, 0.88);
+  --sh-card-edge: rgba(227, 137, 79, 0.18);
+  --sh-shadow: rgba(0, 5, 15, 0.55);
+}
+
+/* Henna: deep wedding red with cream and gold. */
+html[data-shell="henna"]:not([data-game]) {
+  --night: #2a0c12;
+  --dusk: #3d141c;
+  --dusk-2: #521c26;
+  --rule: #6b2a35;
+  --ink: #fbf1e3;
+  --muted: #d9b9a8;
+  --lantern: #f2c46b;
+  --lantern-deep: #c9973a;
+  --lantern-ink: #2a1300;
+  --rose: #ff8f7a;
+  --rose-deep: #e06a55;
+  --mint: #7fd6a8;
+  --sh-bg: linear-gradient(180deg, #1f080d 0%, #33101a 55%, #240a10 100%);
+  --sh-house: #14050a;
+  --sh-wire: #7a3a44;
+  --sh-window: #f2c46b;
+  --sh-word: linear-gradient(180deg, #fff0d2 10%, #f2c46b 60%, #d89c3a 100%);
+  --sh-glow: rgba(242, 196, 107, 0.28);
+  --sh-title: #fbe5c2;
+  --sh-card: rgba(42, 12, 18, 0.88);
+  --sh-card-edge: rgba(242, 196, 107, 0.2);
+  --sh-shadow: rgba(10, 0, 3, 0.55);
+}
+
+/* Cream and indigo: a clean light look with deep blue and mango. */
+html[data-shell="cream"]:not([data-game]) {
+  --night: #f6f2e9;
+  --dusk: #ffffff;
+  --dusk-2: #e5e0f0;
+  --rule: #d2cce3;
+  --ink: #1d2350;
+  --muted: #5d6390;
+  --lantern: #2b3a8f;
+  --lantern-deep: #1c2766;
+  --lantern-ink: #ffffff;
+  --rose: #e0475d;
+  --rose-deep: #b8304a;
+  --mint: #1f9a73;
+  --sky: #2f6fd1;
+  --sh-bg: linear-gradient(180deg, #fbf8f1 0%, #f3eee2 60%, #ebe4d4 100%);
+  --sh-house: #d9d2c2;
+  --sh-wire: #b9b0a0;
+  --sh-window: #f2a23a;
+  --sh-word: linear-gradient(180deg, #3b4bb0 10%, #2b3a8f 55%, #1c2766 100%);
+  --sh-glow: rgba(43, 58, 143, 0.12);
+  --sh-title: #2b3a8f;
+  --sh-card: rgba(255, 255, 255, 0.94);
+  --sh-card-edge: rgba(29, 35, 80, 0.1);
+  --sh-shadow: rgba(29, 35, 80, 0.12);
+}
+
+html[data-shell="cream"]:not([data-game]) .scene-home .sc-stars,
+html[data-shell="cream"]:not([data-game]) .sc-moon-top {
+  display: none;
+}
+
+/* Black and yellow: bold and loud, like a party poster. */
+html[data-shell="neon"]:not([data-game]) {
+  --night: #0b0b0b;
+  --dusk: #1a1a1a;
+  --dusk-2: #262626;
+  --rule: #333333;
+  --ink: #ffffff;
+  --muted: #b3b3b3;
+  --lantern: #ffd60a;
+  --lantern-deep: #d4ae00;
+  --lantern-ink: #0b0b0b;
+  --rose: #ff3d7f;
+  --rose-deep: #d81e60;
+  --mint: #00e0a4;
+  --sky: #3db9ff;
+  --sh-bg: linear-gradient(180deg, #050505 0%, #101010 60%, #080808 100%);
+  --sh-house: #000000;
+  --sh-wire: #3a3a3a;
+  --sh-window: #ffd60a;
+  --sh-word: linear-gradient(180deg, #fff27a 10%, #ffd60a 60%, #f2b600 100%);
+  --sh-glow: rgba(255, 214, 10, 0.35);
+  --sh-title: #ffe766;
+  --sh-card: rgba(20, 20, 20, 0.92);
+  --sh-card-edge: rgba(255, 214, 10, 0.2);
+  --sh-shadow: rgba(0, 0, 0, 0.6);
+}
