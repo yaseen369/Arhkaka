@@ -328,10 +328,14 @@ export interface SpyCard {
 /** A clue in the game log, and the cards the team opened for it. */
 export interface SpyLogEntry {
   team: TeamId;
+  by?: string; // the spymaster who gave it
   word: string;
-  count: number;
+  count: number; // 0–9, or SPY_UNLIMITED
   picks: { card: number; by: string; color: SpyColor }[];
 }
+
+/** The clue number meaning "unlimited" (∞). 0 also gives unlimited guesses. */
+export const SPY_UNLIMITED = 10;
 
 export interface SpiesView {
   id: "spies";

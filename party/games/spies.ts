@@ -9,13 +9,14 @@
  *   clue  -> their spymaster gives a one-word clue and a number
  *   guess -> teammates tap a card to suggest it (everyone sees who tapped
  *            what) and tap it again to open it. They can open up to
- *            number + 1 cards, and stop early with "End turn".
+ *            number + 1 cards (any number for a 0 or ∞ clue), and stop
+ *            early with "End turn".
  * Opening the other team's word or a neutral word ends the turn.
  * Opening the assassin loses the game. Finding all your words wins it.
  *
  * Scoring: +3 for the winning team. Spymasters move around each team.
  */
-import { TIMERS, type GameAction, type Lang, type SpyColor, type SpyLogEntry, type SpiesPhase, type SpiesView, type TeamId, type TeamPoints } from "../../shared/types";
+import { SPY_UNLIMITED, TIMERS, type GameAction, type Lang, type SpyColor, type SpyLogEntry, type SpiesPhase, type SpiesView, type TeamId, type TeamPoints } from "../../shared/types";
 import { SPY_WORDS } from "../../content/spy-words";
 import { containsWord } from "../../shared/normalize";
 import { CHANGED, NO_CHANGE, awardTeam, cleanText, shuffle, teamMembers, type ActionResult, type Game, type GameContext, type RoundSetup } from "./game";
@@ -106,15 +107,16 @@ export class SpiesGame implements Game {
         if (this.phase !== "clue" || playerId !== this.spymasters[this.turn]) return NO_CHANGE;
         const word = cleanText(action.word, 30);
         const count = Math.round(Number(action.count));
-        if (!word || !Number.isInteger(count) || count < 1 || count > 9) return NO_CHANGE;
+        if (!word || !Number.isInteger(count) || count < 0 || count > SPY_UNLIMITED) return NO_CHANGE;
         // The clue can't be (or contain) a word that's still on the board, or the other way round.
         const onBoard = this.words.some(
           (w, i) => !this.revealed[i] && (containsWord(word, w) || (word.length >= 3 && containsWord(w, word))),
         );
         if (onBoard) return { changed: false, error: "clue_on_board" };
         this.clue = { word, count };
-        this.log.push({ team: this.turn, word, count, picks: [] });
-        this.guessesLeft = count + 1;
+        this.log.push({ team: this.turn, by: playerId, word, count, picks: [] });
+        // 0 and ∞ both mean "as many as you like"; otherwise one more than the number.
+        this.guessesLeft = count === 0 || count === SPY_UNLIMITED ? 25 : count + 1;
         this.marks.clear();
         this.phase = "guess";
         this.deadline = this.ctx.now() + TIMERS.spyGuess * 1000;

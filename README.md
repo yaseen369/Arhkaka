@@ -34,7 +34,7 @@ Every game has its own colour and badge, and a **?** button in its header (and a
 
 | Game | How it works | Points (to the team) |
 |---|---|---|
-| **Spymasters** (الجواسيس) | 25 words, laid out like the Codenames board: each team's panel (cards left, operatives, spymaster), a game log of clues and the cards opened for each, and the clue bar (YOUR CLUE, − n +, send). Each team's spymaster sees which words are theirs and gives one-word clues with a number. The team taps a word to suggest it and taps again to open it. Avoid the assassin. | +3 for the winning team. |
+| **Spymasters** (الجواسيس) | 25 words, laid out like the Codenames board: each team's panel (cards left, operatives, spymaster), a game log with the turn's clock, each clue with its spymaster and number, every card opened (who opened it, right or wrong) and how many words of each clue were never found, and the clue bar (YOUR CLUE, − n +, send). The number can be 0–9 or ∞; 0 and ∞ allow any number of guesses. Each team's spymaster sees which words are theirs and gives one-word clues with a number. The team taps a word to suggest it and taps again to open it. Avoid the assassin. | +3 for the winning team. |
 | **Same wavelength** (على نفس الموجة) | A scale like "Cold ↔ Hot". The psychic sees a hidden spot and gives a clue; their team turns a shared dial; the other team bets left or right. | 4, 3 or 2 by distance; +1 to the other team for a right bet. |
 | **Forbidden words** (الكلمة الممنوعة) | 60-second turns. Describe the word without saying it or its four banned words. The other team sees the card and can buzz. | +1 per word, −1 per buzz. |
 | **Act it out** (مثّلها) | 60-second turns of acting words out without speaking. | +1 per word. |

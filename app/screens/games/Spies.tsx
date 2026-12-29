@@ -3,12 +3,40 @@
  * left, operatives, spymaster) on either side of the game log, a clear line
  * saying who does what now, the 5 × 5 cards, and the clue bar at the bottom.
  */
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { sfx, useChange } from "../../fx";
-import type { PublicPlayer, RoomView, SpiesView, TeamId } from "../../../shared/types";
+import { SPY_UNLIMITED, type PublicPlayer, type RoomView, type SpiesView, type SpyLogEntry, type TeamId } from "../../../shared/types";
 import { Avatar } from "../../components";
 import { GameHeader, RoundFooter, TeamScores, TeamTag, WatchingBanner, useAct, type GameProps } from "../../gameUi";
 import { useT } from "../../i18n";
+
+/** The numbers a spymaster can pick: 0, 1–9 and ∞. */
+const COUNTS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, SPY_UNLIMITED];
+const countLabel = (n: number) => (n === SPY_UNLIMITED ? "∞" : String(n));
+const guessesLabel = (n: number) => (n > 9 ? "∞" : String(n));
+
+/** Words of a finished clue that the team never found (only for 1–9 clues). */
+function missedOf(e: SpyLogEntry): number {
+  if (e.count < 1 || e.count > 9) return 0;
+  return Math.max(0, e.count - e.picks.filter((p) => p.color === `team${e.team}`).length);
+}
+
+/** The time left on the turn, as m:ss, for the game log. */
+function LogClock({ deadline, offset }: { deadline: number | null; offset: number }) {
+  const [now, setNow] = useState(() => Date.now() + offset);
+  useEffect(() => {
+    if (!deadline) return;
+    const id = setInterval(() => setNow(Date.now() + offset), 500);
+    return () => clearInterval(id);
+  }, [deadline, offset]);
+  if (!deadline) return null;
+  const s = Math.max(0, Math.ceil((deadline - now) / 1000));
+  return (
+    <span className={`spy-log-clock${s <= 15 ? " is-urgent" : ""}`} role="timer">
+      {Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}
+    </span>
+  );
+}
 
 function TeamPanel({ state, g, team }: { state: RoomView; g: SpiesView; team: TeamId }) {
   const { t } = useT();
@@ -58,6 +86,24 @@ export function SpiesScreen({ state, send, clockOffset }: GameProps) {
   const [word, setWord] = useState("");
   const [count, setCount] = useState(1);
   const results = g.results;
+  const person = (id: string): PublicPlayer | { id: string; name: string } => state.players.find((p) => p.id === id) ?? { id, name: "?" };
+
+  // Words from this team's earlier clues that are still not found.
+  const owed = (team: TeamId) =>
+    g.log.reduce((sum, e, k) => {
+      const current = k === g.log.length - 1 && g.phase === "guess";
+      return e.team === team && !current ? sum + missedOf(e) : sum;
+    }, 0);
+  const owedNow = owed(g.turn);
+
+  // Keep the newest clue in view.
+  const logRef = useRef<HTMLOListElement>(null);
+  const picks = g.log.reduce((n, e) => n + e.picks.length + 1, 0);
+  useEffect(() => {
+    const el = logRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [picks]);
+  const step = (d: number) => setCount((n) => COUNTS[Math.min(COUNTS.length - 1, Math.max(0, COUNTS.indexOf(n) + d))]);
 
   // A card opens: good news for your team (ding), bad news (buzz), or the assassin (boom).
   useChange(g.cards.map((c) => (c.revealed ? "1" : "0")).join(""), (now, before) => {
@@ -84,10 +130,10 @@ export function SpiesScreen({ state, send, clockOffset }: GameProps) {
     : giving
       ? t("spyNowYouClue")
       : guessing
-        ? t("spyNowYouGuess", { n: g.guessesLeft })
+        ? t("spyNowYouGuess", { n: guessesLabel(g.guessesLeft) })
         : g.phase === "clue"
           ? t("spyNowMasterThinking", { team: teamName(g.turn), name: master })
-          : t("spyNowTeamGuessing", { team: teamName(g.turn), n: g.guessesLeft });
+          : t("spyNowTeamGuessing", { team: teamName(g.turn), n: guessesLabel(g.guessesLeft) });
 
   return (
     <main className={`screen game spies phase-${g.phase}${isMaster ? " is-master" : ""}`}>
@@ -98,27 +144,41 @@ export function SpiesScreen({ state, send, clockOffset }: GameProps) {
         <TeamPanel state={state} g={g} team={0} />
         <section className="spy-log" aria-label={t("spyLogTitle")}>
           <p className="spy-log-title">{t("spyLogTitle")}</p>
+          <LogClock deadline={g.deadline} offset={clockOffset} />
           {g.log.length === 0 ? (
             <p className="spy-log-empty">{t("spyLogEmpty")}</p>
           ) : (
-            <ol className="spy-log-list">
-              {[...g.log].reverse().map((e, k) => (
-                <li key={g.log.length - k}>
-                  <span className={`spy-log-clue team-${e.team}`}>
-                    <span dir="auto">{e.word}</span>
-                    <b>{e.count}</b>
-                  </span>
-                  {e.picks.length > 0 && (
-                    <span className="spy-log-picks">
-                      {e.picks.map((p) => (
-                        <span key={p.card} className={`spy-log-pick c-${p.color}`} dir="auto">
-                          {g.cards[p.card]?.word}
-                        </span>
-                      ))}
+            <ol className="spy-log-list" ref={logRef}>
+              {g.log.map((e, k) => {
+                const current = k === g.log.length - 1 && g.phase === "guess";
+                const missed = current ? 0 : missedOf(e);
+                return (
+                  <li key={k} className={`spy-log-entry team-${e.team}`}>
+                    <span className="spy-log-clue">
+                      {e.by && <Avatar player={person(e.by)} size={22} />}
+                      <span className="spy-log-word" dir="auto">
+                        {e.word}
+                      </span>
+                      <b aria-label={t("spyCount")}>{countLabel(e.count)}</b>
                     </span>
-                  )}
-                </li>
-              ))}
+                    {(e.picks.length > 0 || missed > 0) && (
+                      <span className="spy-log-picks">
+                        {e.picks.map((p) => {
+                          const right = p.color === `team${e.team}`;
+                          return (
+                            <span key={p.card} className={`spy-log-pick c-${p.color}`} title={person(p.by).name}>
+                              <Avatar player={person(p.by)} size={16} />
+                              <span dir="auto">{g.cards[p.card]?.word}</span>
+                              <i aria-label={right ? t("spyRight") : t("spyWrong")}>{right ? "✓" : "✗"}</i>
+                            </span>
+                          );
+                        })}
+                        {missed > 0 && <span className="spy-log-missed">{t("spyMissed", { n: missed })}</span>}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
             </ol>
           )}
         </section>
@@ -143,9 +203,11 @@ export function SpiesScreen({ state, send, clockOffset }: GameProps) {
           <span className="spy-clue-word" dir="auto">
             {g.clue.word}
           </span>
-          <span className="spy-clue-count">{g.clue.count}</span>
+          <span className="spy-clue-count">{countLabel(g.clue.count)}</span>
+          {owedNow > 0 && <span className="spy-clue-owed">{t("spyOwed", { n: owedNow })}</span>}
         </p>
       )}
+      {giving && owedNow > 0 && <p className={`spy-owed-note team-${g.turn}`}>{t("spyOwedMaster", { n: owedNow })}</p>}
 
       {/* The grid follows the language of the words, so every phone shows the same layout. */}
       <ul className="spy-grid" dir={state.settings.lang === "ar" ? "rtl" : "ltr"}>
@@ -204,12 +266,12 @@ export function SpiesScreen({ state, send, clockOffset }: GameProps) {
                 placeholder={t("spyYourClue")}
                 onChange={(e) => setWord(e.target.value)}
               />
-              <div className="spy-stepper" aria-label={t("spyCount")}>
-                <button type="button" onClick={() => setCount((n) => Math.max(1, n - 1))} aria-label="−">
+              <div className="spy-stepper" role="group" aria-label={t("spyCount")}>
+                <button type="button" onClick={() => step(-1)} disabled={count === 0} aria-label="−">
                   −
                 </button>
-                <span>{count}</span>
-                <button type="button" onClick={() => setCount((n) => Math.min(9, n + 1))} aria-label="+">
+                <span aria-live="polite">{countLabel(count)}</span>
+                <button type="button" onClick={() => step(1)} disabled={count === SPY_UNLIMITED} aria-label="+">
                   +
                 </button>
               </div>
@@ -219,7 +281,7 @@ export function SpiesScreen({ state, send, clockOffset }: GameProps) {
             </form>
           ) : guessing ? (
             <div className="btn-row">
-              <p className="action-note">{t("spyTapHint", { n: g.guessesLeft })}</p>
+              <p className="action-note">{t("spyTapHint", { n: guessesLabel(g.guessesLeft) })}</p>
               <button type="button" className="btn btn-quiet" onClick={() => act({ type: "endturn" })}>
                 {t("spyEndTurn")}
               </button>

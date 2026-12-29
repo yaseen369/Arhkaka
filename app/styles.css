@@ -2269,7 +2269,7 @@ input[aria-invalid="true"] {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  max-height: 210px;
+  max-height: 250px;
   padding: 8px;
   border-radius: 14px;
   background: #18142f;
@@ -2304,12 +2304,61 @@ input[aria-invalid="true"] {
   overflow-y: auto;
 }
 
+.spy-log-clock {
+  align-self: center;
+  margin: -2px 0 6px;
+  padding: 2px 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.spy-log-clock.is-urgent {
+  background: color-mix(in srgb, var(--rose) 30%, transparent);
+  color: var(--rose);
+}
+
+.spy-log-entry.team-0 {
+  --team: var(--team0);
+}
+
+.spy-log-entry.team-1 {
+  --team: var(--team1);
+}
+
+.spy-log-entry {
+  animation: spy-log-in 260ms ease-out;
+}
+
+@keyframes spy-log-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.spy-log-word {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+  line-height: 1.15;
+  text-align: center;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #fff;
+}
+
 .spy-log-clue {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  padding: 3px 8px;
+  padding: 3px 6px;
   border-radius: 8px;
   background: var(--team);
   color: var(--night);
@@ -2325,7 +2374,12 @@ input[aria-invalid="true"] {
   --team: var(--team1);
 }
 
+.spy-log-clue .avatar {
+  flex: none;
+}
+
 .spy-log-clue b {
+  flex: none;
   display: grid;
   place-items: center;
   min-width: 20px;
@@ -2343,12 +2397,53 @@ input[aria-invalid="true"] {
 }
 
 .spy-log-pick {
-  padding: 1px 6px;
-  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px 1px 2px;
+  border-radius: 999px;
   font-size: 0.7rem;
   font-weight: 600;
   color: var(--night);
   background: #e5dcc6;
+}
+
+.spy-log-pick i {
+  font-style: normal;
+  font-weight: 800;
+  font-size: 0.68rem;
+}
+
+.spy-log-pick .avatar {
+  flex: none;
+}
+
+.spy-log-missed {
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px dashed var(--team);
+  color: var(--team);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.spy-clue-owed {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 15%, transparent);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.spy-owed-note {
+  margin: 0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.spy-stepper button:disabled {
+  opacity: 0.35;
 }
 
 .spy-log-pick.c-team0 {
@@ -2635,6 +2730,44 @@ input[aria-invalid="true"] {
 
 [dir="rtl"] .spy-send {
   transform: scaleX(-1);
+}
+
+.spy-log-list {
+  overflow-x: hidden;
+}
+
+/* Phones: give the game log the most room, like a real board's middle column. */
+@media (max-width: 520px) {
+  .spy-top {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.5fr) minmax(0, 0.8fr);
+    gap: 5px;
+  }
+
+  .spy-team {
+    padding: 6px;
+  }
+
+  .spy-team-people li {
+    font-size: 0.72rem;
+  }
+
+  .spy-log {
+    padding: 6px;
+  }
+
+  .spy-log-clue {
+    padding: 3px 4px;
+    font-size: 0.76rem;
+  }
+
+  .spy-log-clue .avatar,
+  .spy-log-pick .avatar {
+    display: none;
+  }
+
+  .spy-log-pick {
+    padding: 1px 6px;
+  }
 }
 
 @media (max-width: 360px) {

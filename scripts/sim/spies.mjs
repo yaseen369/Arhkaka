@@ -50,8 +50,13 @@ export async function run() {
 
   // The other team opens the assassin and loses.
   const second = 1 - first;
-  masters[second].act({ type: "spyclue", word: "Quixx", count: 1 });
+  masters[second].act({ type: "spyclue", word: "Quixx", count: 11 });
+  masters[second].act({ type: "spyclue", word: "Quixx", count: 0 });
   await waitFor(() => game(host).phase === "guess", "guess");
+  check(game(host).clue.count === 0 && game(host).guessesLeft === 25, "a 0 clue gives unlimited guesses; 11 is refused");
+  const log = game(host).log;
+  check(log.length === 2 && log[0].by === masters[first].id && log[1].by === masters[second].id, "the log names each clue's spymaster");
+  check(log[0].picks.every((p) => p.by === o.id) && log[0].picks.length === 2, "the log names who opened each card");
   const assassin = key.findIndex((c) => c === "assassin");
   op(second).act({ type: "tap", card: assassin });
   op(second).act({ type: "tap", card: assassin });
@@ -69,8 +74,9 @@ export async function run() {
   const key2 = game(masters2[0]).cards.map((c) => c.color);
   const t = g.turn;
   const ops = byTeam(host, all)[t].filter((p) => p !== masters2[t]);
-  masters2[t].act({ type: "spyclue", word: "Vrummo", count: 9 });
+  masters2[t].act({ type: "spyclue", word: "Vrummo", count: 10 });
   await waitFor(() => game(host).phase === "guess", "guess");
+  check(game(host).clue.count === 10 && game(host).guessesLeft === 25, "an ∞ clue gives unlimited guesses");
   for (const [i, c] of key2.entries()) {
     if (c !== `team${t}`) continue;
     ops[0].act({ type: "tap", card: i });
