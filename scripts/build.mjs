@@ -26,7 +26,7 @@ export function writeGalleryPage() {
   mkdirSync("public/gallery", { recursive: true });
   writeFileSync(
     "public/gallery/index.html",
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Sahra screens</title><link rel="stylesheet" href="/gallery/gallery.css"></head><body><div id="app"></div><script type="module" src="/gallery/gallery.js"></script></body></html>`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Sahra screens</title><link rel="stylesheet" href="./gallery.css"></head><body><div id="app"></div><script type="module" src="./gallery.js"></script></body></html>`,
   );
 }
 

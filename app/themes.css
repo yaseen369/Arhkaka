@@ -159,9 +159,12 @@ html[data-game="imposter"] .secret-card:not(.is-small) .secret-back::after {
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
 }
 
+html[data-game="imposter"] .secret-card:not(.is-small) .secret-hint {
+  margin-top: 120px;
+}
+
 html[data-game="imposter"] .secret-hint {
   z-index: 1;
-  margin-top: 120px;
   background: #fbf3e2;
   color: #2b1018;
 }
@@ -238,6 +241,7 @@ html[data-game="friends"] .spotlight-question {
   box-shadow: 0 12px 24px rgba(40, 20, 5, 0.35);
   transform: rotate(-1.2deg);
   max-width: none;
+  margin-top: 14px;
   font-size: var(--step-2);
 }
 
@@ -538,6 +542,27 @@ html[data-game="bomb"] {
   --display: "Lalezar", "Baloo Bhaijaan 2 Variable", sans-serif;
 }
 
+.scene-bomb::before,
+.scene-bomb::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 14px;
+  background: repeating-linear-gradient(-45deg, #ffd400 0 12px, #141414 12px 24px);
+}
+
+.scene-bomb::before {
+  top: 0;
+}
+
+.scene-bomb::after {
+  bottom: 0;
+}
+
+.sc-rivet {
+  position: absolute;
+}
+
 html[data-game="bomb"] .bomb-body {
   fill: #1a1c20;
   stroke: #4a515b;
@@ -670,9 +695,16 @@ html[data-game="werewolf"] .tone-imposter .secret-front {
   box-shadow: inset 0 0 0 2px #ff4d5e;
 }
 
-html[data-game="werewolf"] .btn-primary {
+html[data-game="werewolf"] .btn {
   border-radius: 8px;
-  letter-spacing: 0.02em;
+  font-family: "El Messiri Variable", serif;
+}
+
+/* Chips and the ? button stay readable over the moon. */
+html[data-game="werewolf"] .game-category,
+html[data-game="werewolf"] .how-button,
+html[data-game="werewolf"] .lang-switch {
+  background: #121a38;
 }
 
 /* =====================================================================
@@ -1223,6 +1255,19 @@ body:has(.scene-home) {
   margin-inline: auto;
 }
 
+/* Lobby: the tiles shrink on a narrow phone rather than run off the edge. */
+.room-code-digits {
+  max-width: 100%;
+}
+
+.room-code-digits span {
+  display: grid;
+  place-items: center;
+  flex: 0 1 62px;
+  min-width: 0;
+  padding-bottom: 2px;
+}
+
 /* Lobby: share buttons and the QR code. */
 .room-code-actions {
   display: flex;
@@ -1456,3 +1501,22 @@ html[data-game="werewolf"][data-phase="day"],
 html[data-game="werewolf"][data-phase="results"] { --sheet: #3a1220; }
 html[data-game="wave"] { --sheet: #3b2414; }
 html[data-game="draw"] { --sheet: #183555; }
+
+html[data-game="wave"] .btn-bet {
+  border-radius: 18px;
+  font-size: var(--step-0);
+  line-height: 1.25;
+}
+
+/* A long side note under a section title wraps below it instead of squeezing the title. */
+.block-title {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  white-space: nowrap;
+}
+
+.block-aside {
+  flex: 1 1 14ch;
+  text-align: end;
+  white-space: normal;
+}

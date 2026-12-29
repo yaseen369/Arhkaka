@@ -118,33 +118,15 @@ function Chalkboard() {
   );
 }
 
-/** Word bomb: a defusing kit. Hazard stripes top and bottom, rivets. */
+/** Word bomb: a defusing kit. Hazard stripes top and bottom (in themes.css), rivets. */
 function Hazard() {
-  const stripes = (y: number) => (
-    <g>
-      <rect x="0" y={y} width="400" height="18" fill="#ffd400" />
-      {Array.from({ length: 22 }, (_, i) => (
-        <path key={i} d={`M${i * 20 - 10} ${y + 18} l 12 -18 h 9 l -12 18 z`} fill="#141414" />
-      ))}
-    </g>
-  );
-  return (
-    <svg className="scene-art" viewBox="0 0 400 860" preserveAspectRatio="xMidYMid slice">
-      {stripes(0)}
-      {stripes(842)}
-      {[
-        [14, 34],
-        [386, 34],
-        [14, 826],
-        [386, 826],
-      ].map(([x, y]) => (
-        <g key={`${x}${y}`}>
-          <circle cx={x} cy={y} r="5" fill="#3a3f46" />
-          <circle cx={x - 1} cy={y - 1} r="2" fill="#7d858f" />
-        </g>
-      ))}
+  const rivet = (x: string, y: string, k: string) => (
+    <svg key={k} className="sc-rivet" style={{ insetInlineStart: x, top: y }} width="12" height="12" viewBox="0 0 12 12">
+      <circle cx="6" cy="6" r="5" fill="#3a3f46" />
+      <circle cx="5" cy="5" r="2" fill="#7d858f" />
     </svg>
   );
+  return <>{[rivet("10px", "26px", "a"), rivet("calc(100% - 22px)", "26px", "b"), rivet("10px", "calc(100% - 38px)", "c"), rivet("calc(100% - 22px)", "calc(100% - 38px)", "d")]}</>;
 }
 
 /** Werewolf: a village under the moon (night) or at a red dawn (day). */
@@ -166,12 +148,12 @@ function Village({ phase }: { phase?: string }) {
         </radialGradient>
       </defs>
       {!day && <Stars n={46} seed={11} h={50} />}
-      <circle cx={day ? 120 : 300} cy={day ? 560 : 130} r="120" fill="url(#sc-moon)" />
+      <circle cx={day ? 120 : 352} cy={day ? 560 : 58} r={day ? 120 : 84} fill="url(#sc-moon)" opacity={day ? 1 : 0.85} />
       {!day && (
-        <g fill="#d8d3bc" opacity="0.35">
-          <circle cx="282" cy="118" r="9" />
-          <circle cx="318" cy="146" r="6" />
-          <circle cx="296" cy="152" r="4" />
+        <g fill="#d8d3bc" opacity="0.3">
+          <circle cx="340" cy="50" r="6" />
+          <circle cx="364" cy="68" r="4" />
+          <circle cx="350" cy="72" r="3" />
         </g>
       )}
       <g className="sc-far" fill={day ? "#3a1420" : "#101a33"}>
@@ -272,9 +254,9 @@ function FilmReel() {
 function Sketchbook() {
   return (
     <svg className="scene-art" viewBox="0 0 400 860" preserveAspectRatio="xMidYMid slice">
-      <g fill="none" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" opacity="0.55">
-        <path d="M-6 120 c 30 -40 50 10 70 -20 s 30 -10 40 6" stroke="#ff7a59" />
-        <path d="M340 70 l 10 22 l 24 3 l -18 16 l 5 24 l -21 -12 l -21 12 l 5 -24 l -18 -16 l 24 -3 z" stroke="#ffcf3f" />
+      <g fill="none" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" opacity="0.3">
+        <path d="M-30 470 c 20 -30 34 6 48 -14" stroke="#ff7a59" />
+        <path d="M384 420 l 10 22 l 24 3 l -18 16 l 5 24 l -21 -12 l -21 12 l 5 -24 l -18 -16 l 24 -3 z" stroke="#ffcf3f" />
         <path d="M20 780 q 30 -40 60 0 t 60 0" stroke="#4cc3ff" />
         <circle cx="352" cy="780" r="26" stroke="#7bd88f" />
         <path d="M340 776 h 0.1 M 364 776 h 0.1 M 340 790 q 12 10 24 0" stroke="#7bd88f" />
@@ -350,21 +332,22 @@ export function CourtyardArt() {
       <svg className="scene-art" viewBox="0 0 400 860" preserveAspectRatio="xMidYMax slice">
         <defs>
           <radialGradient id="sc-hmoon" cx="50%" cy="50%" r="50%">
-            <stop offset="0.5" stopColor="#ffe9b0" stopOpacity="0.4" />
+            <stop offset="0.45" stopColor="#ffe9b0" stopOpacity="0.32" />
             <stop offset="1" stopColor="#ffe9b0" stopOpacity="0" />
           </radialGradient>
         </defs>
         <Stars n={60} seed={3} h={60} />
-        <circle cx="318" cy="96" r="70" fill="url(#sc-hmoon)" />
-        <path d="M318 62 a 34 34 0 1 0 26 56 a 28 28 0 1 1 -26 -56 z" fill="#ffe9b0" />
-        {/* string of lanterns */}
-        <path d="M-10 186 Q 200 250 410 186" fill="none" stroke="#5d538f" strokeWidth="1.5" />
-        {[40, 100, 160, 220, 280, 340].map((x, i) => {
-          const y = 186 + 64 * (1 - ((x - 200) / 210) ** 2) * 0.5 + 6;
+        <circle cx="56" cy="100" r="54" fill="url(#sc-hmoon)" />
+        <path d="M56 76 a 24 24 0 1 0 18 40 a 20 20 0 1 1 -18 -40 z" fill="#ffe9b0" />
+        {/* courtyard lights strung between the houses */}
+        <path d="M70 664 Q 200 712 330 676" fill="none" stroke="#5d538f" strokeWidth="1.5" />
+        {[96, 136, 176, 216, 256, 296].map((x, i) => {
+          const tt = (x - 70) / 260;
+          const y = (1 - tt) * (1 - tt) * 664 + 2 * (1 - tt) * tt * 712 + tt * tt * 676 + 2;
           return (
             <g key={x} className="sc-lantern" style={{ animationDelay: `${i * 0.4}s` }}>
-              <path d={`M${x} ${y - 6} v 6`} stroke="#5d538f" strokeWidth="1.5" />
-              <rect x={x - 6} y={y} width="12" height="16" rx="5" fill={i % 2 ? "#ffc94a" : "#ff8f6b"} />
+              <path d={`M${x} ${y - 4} v 4`} stroke="#5d538f" strokeWidth="1.5" />
+              <rect x={x - 5} y={y} width="10" height="13" rx="4" fill={i % 2 ? "#ffc94a" : "#ff8f6b"} />
             </g>
           );
         })}
