@@ -1404,3 +1404,55 @@ body:has(.scene-home) {
 .topbar {
   padding-top: max(14px, env(safe-area-inset-top));
 }
+
+/* Paper pieces on a dark ground: inside them, the quiet text, warning red and
+   "done" green switch to inks that read on paper. */
+html[data-game="bluff"] :is(.fact, .option, .bluff-result, .sent-box),
+html[data-game="friends"] :is(.option, .spotlight-question),
+html[data-game="categories"] .cat-fields,
+html[data-game="spies"] .spy-card,
+html[data-game="feud"] .feud-tile.is-open,
+html[data-game="taboo"] .turn-card,
+html[data-game="draw"] .turn-card {
+  --ink: #1b1712;
+  --muted: #5f5446;
+  --rose: #b3261e;
+  --rose-deep: #8f1b16;
+  --mint: #1e7d55;
+  --lantern: #9a6a00;
+}
+
+html[data-game="bluff"] .bluff-result.is-truth {
+  background: #e6f2e4;
+  border: 0;
+  box-shadow: 0 0 0 3px #1e8a5a, 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* The scene already has the full moon: the small crescent in the screen steps aside. */
+html[data-game="werewolf"] .night-sky {
+  display: none;
+}
+
+html[data-game="werewolf"] .game.werewolf.phase-night {
+  --night: #070b1a;
+  --dusk: rgba(23, 33, 66, 0.78);
+  --dusk-2: #1f2c55;
+}
+
+html[data-game="werewolf"] .game.werewolf.phase-night::before {
+  display: none;
+}
+
+/* Sheets (how to play, voice chat) need a solid panel, even where the game's panels are see-through. */
+html[data-game] .sheet {
+  background: var(--sheet, var(--dusk));
+  box-shadow: 0 -1px 0 var(--rule), 0 -10px 40px rgba(0, 0, 0, 0.5);
+}
+
+html[data-game="friends"] { --sheet: #4a2f1a; }
+html[data-game="categories"] { --sheet: #1f3d33; }
+html[data-game="werewolf"] { --sheet: #121a38; }
+html[data-game="werewolf"][data-phase="day"],
+html[data-game="werewolf"][data-phase="results"] { --sheet: #3a1220; }
+html[data-game="wave"] { --sheet: #3b2414; }
+html[data-game="draw"] { --sheet: #183555; }
