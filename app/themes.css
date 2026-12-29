@@ -358,7 +358,7 @@ html[data-game="bluff"] .fact {
 
 /* A masthead line above the fact. */
 html[data-game="bluff"] .fact::before {
-  content: "ARHAKAKA TIMES · ارحكاكا تايمز";
+  content: "ARHKAKA TIMES · ارحكاكا تايمز";
   position: absolute;
   inset: 12px 18px auto;
   padding-bottom: 6px;

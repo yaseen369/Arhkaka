@@ -107,7 +107,7 @@ function Index() {
   const [only, setOnly] = useState(q.get("f") ?? "");
   return (
     <main style={{ padding: 16, color: "#fff", fontFamily: "system-ui" }}>
-      <h1 style={{ fontSize: 22 }}>Arhakaka screens</h1>
+      <h1 style={{ fontSize: 22 }}>Arhkaka screens</h1>
       <p>
         Interface:{" "}
         {(["auto", "en", "ar"] as const).map((u) => (

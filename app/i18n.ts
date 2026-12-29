@@ -8,7 +8,7 @@ import { createContext, useContext } from "react";
 import type { Lang } from "../shared/types";
 
 const en = {
-  appName: "Arhakaka",
+  appName: "Arhkaka",
   switchLang: "العربية",
   tagline: "Party games on everyone's phones. Make a room, share the code, play.",
   homeGamesTitle: "{n} games for tonight",
@@ -56,7 +56,7 @@ const en = {
   room: "Room",
   shareLink: "Share link",
   linkCopied: "Link copied",
-  shareText: "Join my Arhakaka room. Code: {code}",
+  shareText: "Join my Arhkaka room. Code: {code}",
   players: "Players ({n}/12)",
   host: "host",
   you: "you",
