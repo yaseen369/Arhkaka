@@ -4,9 +4,15 @@ Party games on everyone's phones, in Arabic and English. One person makes a room
 
 Play it at https://arhkaka.yaseen369.workers.dev/
 
+**What's in it:** 13 games (7 everyone-for-themselves, 6 team games), rooms joined by code, link or QR, a settings step for each game before it starts, voice chat in every room, optional accounts (Google, or a username and password) with friends, invites, stats and leaderboards, six colour themes, and every screen in Arabic (right to left) and English.
+
+**Built with:** React 19 and TypeScript, Cloudflare Workers with a Durable Object per room (PartyServer), WebSockets, WebRTC voice with a TURN relay (Metered), Supabase (auth and Postgres with row-level security), esbuild, and GitHub Actions for checks and deploys.
+
+Made by Yaseen Abdelrhman · [yaseen369.github.io](https://yaseen369.github.io)
+
 ## The games
 
-The host picks a game in the lobby. Individual scores and team scores both add up across games in the same room.
+The host picks a game in the lobby, then taps **Next: game settings** to set that game's options before starting. Individual scores and team scores both add up across games in the same room.
 
 ### Everyone for themselves
 
@@ -79,12 +85,13 @@ Without these, voice still works when the phones can reach each other (same Wi�
 
 ## Player accounts (optional)
 
-Players can sign in with Google to get a profile (name and Google picture), a friend code, friends, invites to rooms, their stats and weekly and all-time leaderboards. Signing in is optional: guests play exactly as before, and their games aren't recorded. Accounts use [Supabase](https://supabase.com) (free plan). Until `shared/accounts.ts` is filled in, the account button doesn't appear and nothing loads.
+Players can sign in with Google, or make an account with a username and password, to get a profile, a friend code, friends, invites to rooms, their stats and weekly and all-time leaderboards. Signing in is optional: guests play exactly as before, and their games aren't recorded. Accounts use [Supabase](https://supabase.com) (free plan). Until `shared/accounts.ts` is filled in, the account button doesn't appear and nothing loads.
 
 To turn accounts on:
 
 1. Create a Supabase project. In **SQL Editor**, run all of `supabase/schema.sql` (it's safe to run again after changes).
 2. In Google Cloud Console, create an OAuth client (type *Web application*) with this authorised redirect URI: `https://YOUR-PROJECT-REF.supabase.co/auth/v1/callback`. In Supabase, go to **Authentication → Sign In / Providers → Google**, turn it on and paste the client ID and secret.
+   For username accounts, also turn on **Email** in the same list and turn off **Confirm email** (the app makes an internal address from the username; nobody receives mail).
 3. In Supabase **Authentication → URL Configuration**, set the Site URL to your site (for example `https://arhkaka.yaseen369.workers.dev`) and add redirect URLs for it and for `http://localhost:1999`.
 4. Put the Project URL and the **publishable** key (`sb_publishable_…`) in `shared/accounts.ts`. These are meant to be public.
 5. Give the room server the **secret** key (`sb_secret_…`) so it can record results: `npx wrangler secret put SUPABASE_SECRET_KEY`. For `npm run dev`, put `SUPABASE_SECRET_KEY=…` in a `.dev.vars` file instead (it's git-ignored). Never put the secret key in the code.
@@ -125,7 +132,9 @@ app/
   voice.ts             Voice chat: the phone-to-phone audio connections, mute, speaking lights
   VoiceChat.tsx        The voice chat buttons and sheet
   HowToPlay.tsx        The "How to play" sheet for every game
-  account.ts           Google sign-in, profile, friends, invites, stats, leaderboard calls
+  account.ts           Google and username sign-in, profile, friends, invites, stats, leaderboard calls
+  PasswordAuth.tsx     The username and password log in / create account form
+  ErrorBoundary.tsx    Shows a friendly "Something went wrong" instead of a blank page
   AccountSheet.tsx     The account sheet: profile, leaderboard, stats, friends
   i18n.ts              All interface text in English and Arabic
   screens/             Home, Lobby, and games/ with one screen per game
