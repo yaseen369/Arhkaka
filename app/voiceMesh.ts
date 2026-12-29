@@ -34,6 +34,8 @@ export interface MeshHooks {
   onClosed: (id: string) => void;
   /** Connection state for someone changed. */
   onLink: (id: string, state: LinkState) => void;
+  /** Something went wrong setting up a call (for the details line in the voice sheet). */
+  onError?: (id: string, error: unknown) => void;
   /** Timers (replaceable in tests). */
   setTimeout?: (fn: () => void, ms: number) => unknown;
   clearTimeout?: (t: unknown) => void;
@@ -118,7 +120,9 @@ export class VoiceMesh {
       for (const r of p.pc.getReceivers?.() ?? []) {
         if (r.track?.kind !== "audio") continue;
         for (const src of r.getSynchronizationSources?.() ?? []) {
-          if (typeof src.audioLevel === "number" && Date.now() - src.timestamp < 1000) lvl = Math.max(lvl, src.audioLevel);
+          // Browsers disagree on the clock for timestamp (page time or wall time): accept either.
+          const fresh = Math.abs(Date.now() - src.timestamp) < 1500 || Math.abs(performance.now() - src.timestamp) < 1500;
+          if (typeof src.audioLevel === "number" && fresh) lvl = Math.max(lvl, src.audioLevel);
         }
       }
       out.set(id, lvl);
@@ -175,7 +179,7 @@ export class VoiceMesh {
       peer = this.newPeer(from);
     }
     const p = peer;
-    p.queue = p.queue.then(() => this.apply(from, s)).catch(() => this.setState(from, "failed"));
+    p.queue = p.queue.then(() => this.apply(from, s)).catch((e) => this.fail(from, e));
   }
 
   private async apply(from: string, s: RtcSignal) {
@@ -222,7 +226,7 @@ export class VoiceMesh {
   /** Start a new connection to `id` and send the offer. */
   private call(id: string) {
     const p = this.newPeer(id);
-    p.queue = p.queue.then(() => this.offer(id, p, false)).catch(() => this.setState(id, "failed"));
+    p.queue = p.queue.then(() => this.offer(id, p, false)).catch((e) => this.fail(id, e));
   }
 
   /** Same connection, fresh routes (an ICE restart). */
@@ -234,7 +238,7 @@ export class VoiceMesh {
       this.hooks.send(id, { kind: "retry" });
       return;
     }
-    p.queue = p.queue.then(() => this.offer(id, p, true)).catch(() => this.setState(id, "failed"));
+    p.queue = p.queue.then(() => this.offer(id, p, true)).catch((e) => this.fail(id, e));
   }
 
   private async offer(id: string, p: Peer, iceRestart: boolean) {
@@ -272,6 +276,7 @@ export class VoiceMesh {
     const onState = () => {
       if (this.peers.get(id) !== peer) return;
       const st: string = pc.connectionState ?? pc.iceConnectionState;
+      if (st === "failed") this.hooks.onError?.(id, new Error(`connection failed (ice ${pc.iceConnectionState}, gathering ${pc.iceGatheringState})`));
       if (st === "connected" || st === "completed") {
         peer.restarts = 0;
         this.clearTimer(peer);
@@ -311,6 +316,11 @@ export class VoiceMesh {
   private clearTimer(peer: Peer) {
     if (peer.timer) this.clearT(peer.timer);
     peer.timer = null;
+  }
+
+  private fail(id: string, e: unknown) {
+    this.hooks.onError?.(id, e);
+    this.setState(id, "failed");
   }
 
   private setState(id: string, state: LinkState) {

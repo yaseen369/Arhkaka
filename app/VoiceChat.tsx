@@ -213,6 +213,12 @@ function VoiceSheet({ state, voice, onClose }: { state: RoomView; voice: Voice; 
         )}
 
         {voice.error && <p className="voice-error">{t(`voiceErr_${voice.error}` as StringKey)}</p>}
+        {voice.problems.length > 0 && (
+          <details className="voice-details">
+            <summary>{t("voiceDetails")}</summary>
+            <pre dir="ltr">{voice.problems.join("\n")}</pre>
+          </details>
+        )}
 
         {voice.joined && (voice.needsTap || Object.values(voice.links).includes("failed")) && (
           <div className="voice-trouble" role="status">

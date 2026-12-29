@@ -3,6 +3,7 @@ import type { ErrorCode, Lang } from "../shared/types";
 import { Confetti } from "./Confetti";
 import { AccountSheet } from "./AccountSheet";
 import { PasswordAuth } from "./PasswordAuth";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { api, useAccount, useInvites, usePresence } from "./account";
 import { Avatar } from "./components";
 import { ContactSheet } from "./ContactSheet";
@@ -316,7 +317,20 @@ export function App() {
             {t("connecting")}
           </p>
         )}
-        {session && state && <VoiceBar state={state} voice={voice} />}
+        {session && state && (
+          <ErrorBoundary
+            fallback={(e, reset) => (
+              <p className="voice-error voice-crash" role="alert">
+                {t("voiceCrashed")} <span dir="ltr">({e.message})</span>{" "}
+                <button type="button" className="btn-link" onClick={reset}>
+                  {t("voiceTryAgain")}
+                </button>
+              </p>
+            )}
+          >
+            <VoiceBar state={state} voice={voice} />
+          </ErrorBoundary>
+        )}
         {screen}
         {session && state && <ReactionLayer state={state} listen={listen} />}
         <Toast message={toast} onDone={() => setToast(null)} />

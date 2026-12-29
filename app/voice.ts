@@ -42,6 +42,8 @@ export interface Voice {
   retry: () => void;
   /** Play a short beep, to check the phone's speaker and volume. */
   testSound: () => void;
+  /** The last few things that went wrong, for the details line in the voice sheet. */
+  problems: string[];
 }
 
 /** Sound level (RMS) that counts as talking, and how long the light stays on after it. */
@@ -90,6 +92,11 @@ export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, l
   const [links, setLinks] = useState<Record<string, LinkState>>({});
   const [relay, setRelay] = useState(true);
   const [needsTap, setNeedsTap] = useState(false);
+  const [problems, setProblems] = useState<string[]>([]);
+  const note = useCallback((what: string) => {
+    console.warn("[voice]", what);
+    setProblems((p) => [...p.slice(-4), `${new Date().toLocaleTimeString()} ${what}`]);
+  }, []);
 
   const me = state?.you ?? "";
   const meRef = useRef(me);
@@ -108,12 +115,26 @@ export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, l
   silencedRef.current = silenced;
   const lastAnnounce = useRef(0);
 
-  const play = useCallback((audio: HTMLAudioElement) => {
-    audio.play().then(
-      () => setNeedsTap(false),
-      () => setNeedsTap(true),
-    );
-  }, []);
+  const play = useCallback(
+    (audio: HTMLAudioElement) => {
+      let p: Promise<void> | undefined;
+      try {
+        p = audio.play();
+      } catch (e) {
+        note(`play: ${(e as Error)?.name ?? e}`);
+        return;
+      }
+      p?.then(
+        () => setNeedsTap(false),
+        (e: Error) => {
+          if (e?.name === "AbortError") return; // a newer play() took over
+          if (e?.name !== "NotAllowedError") note(`play: ${e?.name}: ${e?.message}`);
+          setNeedsTap(true);
+        },
+      );
+    },
+    [note],
+  );
 
   const onAudio = useCallback(
     (id: string, remote: MediaStream) => {
@@ -288,6 +309,7 @@ export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, l
         onAudio,
         onClosed,
         onLink: (id, st) => setLinks((l) => (l[id] === st ? l : { ...l, [id]: st })),
+        onError: (id, e) => note(`${id.slice(0, 4)}: ${(e as Error)?.message ?? String(e)}`),
       });
       setMuted(false);
       joinedRef.current = true;
@@ -297,11 +319,12 @@ export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, l
     } catch (e) {
       ctx?.close().catch(() => {});
       const name = (e as { name?: string })?.name;
+      note(`join: ${name}: ${(e as Error)?.message ?? ""}`);
       setError(name === "NotFoundError" || name === "OverconstrainedError" ? "nomic" : "denied");
     } finally {
       setJoining(false);
     }
-  }, [joining, supported, onAudio, onClosed, connectMyAnalyser]);
+  }, [joining, supported, onAudio, onClosed, connectMyAnalyser, note]);
 
   const leave = useCallback(() => {
     if (!joinedRef.current) return;
@@ -375,5 +398,5 @@ export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, l
   }, [code, stopAll]);
   useEffect(() => () => stopAll(), [stopAll]);
 
-  return { supported, joined, joining, muted, error, speaking, silenced, links, relay, needsTap, join, leave, toggleMute, toggleSilence, retry, testSound };
+  return { supported, joined, joining, muted, error, speaking, silenced, links, relay, needsTap, join, leave, toggleMute, toggleSilence, retry, testSound, problems };
 }

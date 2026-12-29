@@ -1547,7 +1547,8 @@ html[data-game="wave"] .btn-bet {
    ===================================================================== */
 
 /* Sand and clay: a bright afternoon among Sudanese mud-brick houses. */
-html[data-shell="sand"]:not([data-game]) {
+html[data-shell="sand"]:not([data-game]),
+html[data-shell="sand"][data-game="estates"] {
   --night: #f4e4c4;
   --dusk: #fff7e6;
   --dusk-2: #e7cfa3;
@@ -1579,7 +1580,8 @@ html[data-shell="sand"]:not([data-game]) .sc-moon-top {
 }
 
 /* Nile night: deep river green with gold. */
-html[data-shell="nile"]:not([data-game]) {
+html[data-shell="nile"]:not([data-game]),
+html[data-shell="nile"][data-game="estates"] {
   --night: #0d2a26;
   --dusk: #15403a;
   --dusk-2: #1f5249;
@@ -1602,7 +1604,8 @@ html[data-shell="nile"]:not([data-game]) {
 }
 
 /* Charcoal and coral: dark and modern, one warm colour. */
-html[data-shell="coral"]:not([data-game]) {
+html[data-shell="coral"]:not([data-game]),
+html[data-shell="coral"][data-game="estates"] {
   --night: #141518;
   --dusk: #22242a;
   --dusk-2: #2f3239;
@@ -1628,7 +1631,8 @@ html[data-shell="coral"]:not([data-game]) {
 }
 
 /* Midnight and copper: deep night-sky blue with warm copper. */
-html[data-shell="copper"]:not([data-game]) {
+html[data-shell="copper"]:not([data-game]),
+html[data-shell="copper"][data-game="estates"] {
   --night: #0f1b2d;
   --dusk: #172840;
   --dusk-2: #213753;
@@ -1655,7 +1659,8 @@ html[data-shell="copper"]:not([data-game]) {
 }
 
 /* Henna: deep wedding red with cream and gold. */
-html[data-shell="henna"]:not([data-game]) {
+html[data-shell="henna"]:not([data-game]),
+html[data-shell="henna"][data-game="estates"] {
   --night: #2a0c12;
   --dusk: #3d141c;
   --dusk-2: #521c26;
@@ -1681,7 +1686,8 @@ html[data-shell="henna"]:not([data-game]) {
 }
 
 /* Black and yellow: bold and loud, like a party poster. */
-html[data-shell="neon"]:not([data-game]) {
+html[data-shell="neon"]:not([data-game]),
+html[data-shell="neon"][data-game="estates"] {
   --night: #0b0b0b;
   --dusk: #1a1a1a;
   --dusk-2: #262626;

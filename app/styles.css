@@ -6744,3 +6744,59 @@ html:not([data-game]) .lobby .action-bar {
   font-weight: 700;
   min-height: 52px;
 }
+
+/* Sudan Estates wears the site's own colours: it follows the colour set the
+   player picked (Sand and clay by default), like the home screen and lobby. */
+html[data-game="estates"] {
+  --accent: var(--lantern);
+  --sheet: var(--dusk);
+  --bar: var(--night);
+}
+html[data-game="estates"] body {
+  background: var(--sh-bg, var(--night));
+  background-attachment: fixed;
+}
+html[data-game="estates"] .est-board {
+  background: var(--sh-card-edge, var(--rule));
+  box-shadow: 0 10px 28px var(--sh-shadow, rgba(0, 0, 0, 0.35));
+}
+html[data-game="estates"] .est-center {
+  background:
+    radial-gradient(120% 80% at 50% 30%, color-mix(in srgb, var(--dusk) 92%, #fff) 0%, var(--dusk) 70%),
+    var(--dusk);
+  color: var(--ink);
+}
+html[data-game="estates"] .est-goal strong,
+html[data-game="estates"] .est-seat-worth,
+html[data-game="estates"] .est-delta.is-gain {
+  color: var(--mint);
+}
+html[data-game="estates"] .est-seat-cash.is-neg,
+html[data-game="estates"] .est-seat-out,
+html[data-game="estates"] .est-delta.is-loss {
+  color: var(--rose);
+}
+.voice-details {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.voice-details pre {
+  margin: 6px 0 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.75rem;
+}
+.voice-crash {
+  margin: 6px 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--dusk);
+}
+.crash {
+  gap: 12px;
+  text-align: center;
+  padding: 24px;
+}

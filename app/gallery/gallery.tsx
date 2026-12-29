@@ -149,6 +149,7 @@ function fakeVoice(mode: string, state: RoomView): Voice {
     toggleSilence: () => {},
     retry: () => {},
     testSound: () => {},
+    problems: mode === "3" ? ["10:41:02 a1b2: connection failed (ice failed, gathering complete)"] : [],
   } as unknown as Voice;
 }
 
