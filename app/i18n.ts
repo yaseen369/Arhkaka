@@ -1216,7 +1216,7 @@ const ar: Record<StringKey, string> = {
   pwSignup: "حساب جديد",
   pwSignupGo: "أنشئ حسابي",
   pwUsername: "اسم المستخدم",
-  pwUsernamePh: "مثلاً: sara_99",
+  pwUsernamePh: "sara_99",
   pwUsernameRule: "من 3 إلى 16 حرفاً إنجليزياً أو رقماً أو _ أو . (بدون مسافات).",
   pwPassword: "كلمة المرور",
   pwPasswordRule: "6 أحرف على الأقل.",
