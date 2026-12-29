@@ -53,7 +53,7 @@ export function VoiceButtons({ state, voice }: { state: RoomView; voice: Voice }
       <span className="voice-buttons">
         <button
           type="button"
-          className={`voice-open${voice.joined ? " is-in" : ""}${talking ? " is-talking" : ""}`}
+          className={`voice-open${voice.joined ? " is-in" : ""}${talking ? " is-talking" : ""}${voice.joined && (voice.needsTap || Object.values(voice.links).includes("failed")) ? " has-trouble" : ""}`}
           onClick={() => setOpen(true)}
           aria-label={t("voiceTitle")}
           title={t("voiceTitle")}
@@ -117,7 +117,8 @@ function VoiceSheet({ state, voice, onClose }: { state: RoomView; voice: Voice; 
                           <MicIcon off /> {t("voiceMutedTag")}
                         </span>
                       )}
-                      {!isMe && voice.joined && link && link !== "connected" && (
+                      {m.away && <span className="voice-tag is-away">{t("voiceAway")}</span>}
+                      {!m.away && !isMe && voice.joined && link && link !== "connected" && (
                         <span className={`voice-tag is-${link}`}>{t(link === "failed" ? "voiceFailed" : "voiceConnecting")}</span>
                       )}
                     </span>
@@ -141,6 +142,15 @@ function VoiceSheet({ state, voice, onClose }: { state: RoomView; voice: Voice; 
         )}
 
         {voice.error && <p className="voice-error">{t(`voiceErr_${voice.error}` as StringKey)}</p>}
+
+        {voice.joined && (voice.needsTap || Object.values(voice.links).includes("failed")) && (
+          <div className="voice-trouble" role="status">
+            <p>{voice.needsTap ? t("voiceNeedsTap") : voice.relay ? t("voiceFailedHelp") : t("voiceNoRelayHelp")}</p>
+            <button type="button" className="btn btn-primary" onClick={voice.retry}>
+              {voice.needsTap ? t("voiceTapToHear") : t("voiceTryAgain")}
+            </button>
+          </div>
+        )}
 
         {voice.joined ? (
           <div className="btn-row">

@@ -5360,3 +5360,31 @@ html[data-game="werewolf"] body {
     height: 32px;
   }
 }
+
+/* Voice chat: someone's phone is reconnecting, and help when a link fails. */
+.voice-tag.is-away {
+  color: var(--lantern);
+}
+
+.voice-trouble {
+  display: grid;
+  gap: 10px;
+  margin-block: 4px 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--rose) 14%, var(--dusk));
+  border: 1.5px solid color-mix(in srgb, var(--rose) 55%, transparent);
+  font-size: var(--step--1);
+}
+
+.voice-open.has-trouble::after {
+  content: "";
+  position: absolute;
+  inset-block-start: -2px;
+  inset-inline-end: -2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--rose);
+  box-shadow: 0 0 0 2px var(--night);
+}

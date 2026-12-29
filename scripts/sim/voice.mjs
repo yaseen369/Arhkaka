@@ -4,7 +4,7 @@
  * leaving, and dropping out when a phone disconnects.
  * (The audio itself goes phone to phone; a browser test covers that.)
  */
-import { HOST, check, closeAll, makeRoom, sleep, waitFor } from "./lib.mjs";
+import { HOST, check, closeAll, connect, makeRoom, sleep, waitFor } from "./lib.mjs";
 
 const rtcFrom = (p) => p.raw.map((r) => JSON.parse(r)).filter((m) => m.type === "rtc");
 
@@ -46,10 +46,26 @@ export async function run() {
   await waitFor(() => lina.state.voice.length === 1, "host left voice");
   check(lina.state.voice[0].id === omar.id, "leaving voice removes you");
 
-  // A phone that disconnects drops out of voice.
+  // A phone that loses the room connection keeps its voice seat for a moment...
   omar.close();
-  await waitFor(() => lina.state.voice.length === 0, "disconnect drops out");
-  check(lina.state.voice.length === 0, "a disconnected phone leaves the voice chat");
+  await waitFor(() => lina.state.voice.find((m) => m.id === omar.id)?.away === true, "omar away");
+  check(lina.state.voice.length === 1, "a phone that drops off keeps its voice seat for a moment, marked away");
+  // ...and gets it back when it reconnects.
+  const omar2 = connect(omar.id, "Omar", { room: host.state.code });
+  await waitFor(() => lina.state.voice.find((m) => m.id === omar.id && !m.away), "omar back");
+  check(lina.state.voice.length === 1, "coming back keeps the voice seat");
+  // Gone for good: dropped from voice after the grace period (15 s).
+  omar2.close();
+  await waitFor(() => lina.state.voice.length === 0, "disconnect drops out", 20000);
+  check(lina.state.voice.length === 0, "a phone that stays away leaves the voice chat");
+
+  // "Call me again" passes through too.
+  host.send({ type: "voice", on: true });
+  lina.send({ type: "voice", on: true });
+  await waitFor(() => host.state.voice.length === 2, "two in voice again");
+  lina.send({ type: "rtc", to: host.id, signal: { kind: "retry" } });
+  await waitFor(() => rtcFrom(host).some((m) => m.signal.kind === "retry"), "retry passed on");
+  check(rtcFrom(host).some((m) => m.from === lina.id && m.signal.kind === "retry"), "a retry request reaches the caller");
 
   // ICE servers for the browser.
   const r = await fetch(`http://${HOST}/api/turn`);

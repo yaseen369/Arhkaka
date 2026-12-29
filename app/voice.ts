@@ -4,14 +4,16 @@
  * passes the set-up messages between phones and keeps the list of who is in
  * the chat (RoomView.voice). Audio never goes through our server.
  *
- * To avoid both sides calling each other at once, the player with the
- * smaller id always makes the call (the offer).
+ * The connections themselves are handled by VoiceMesh (voiceMesh.ts); this
+ * hook adds the microphone, playing other people's audio, the speaking
+ * lights, and the buttons' state.
  *
  * ICE servers come from /api/turn: STUN only, or Cloudflare's TURN relay
  * when the TURN key secrets are set (needed on most mobile networks).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ClientMsg, RoomView, RtcSignal, ServerMsg } from "../shared/types";
+import type { ClientMsg, RoomView, ServerMsg } from "../shared/types";
+import { VoiceMesh, type LinkState } from "./voiceMesh";
 
 export type VoiceError = "denied" | "unsupported" | "nomic" | null;
 
@@ -27,22 +29,23 @@ export interface Voice {
   /** Players you turned down on your own phone. */
   silenced: Set<string>;
   /** Connection to each other player: "connecting", "connected" or "failed". */
-  links: Record<string, "connecting" | "connected" | "failed">;
+  links: Record<string, LinkState>;
+  /** The site has a relay for phones that can't reach each other directly. */
+  relay: boolean;
+  /** The browser blocked playing sound until the next tap. */
+  needsTap: boolean;
   join: () => Promise<void>;
   leave: () => void;
   toggleMute: () => void;
   toggleSilence: (id: string) => void;
-}
-
-interface Peer {
-  pc: RTCPeerConnection;
-  audio: HTMLAudioElement;
-  analyser: AnalyserNode | null;
+  /** Try failed connections again, and start any sound the browser held back. */
+  retry: () => void;
 }
 
 /** Sound level (RMS) that counts as talking, and how long the light stays on after it. */
 const SPEAK_LEVEL = 0.012;
 const SPEAK_HOLD_MS = 450;
+const STUN_ONLY: RTCConfiguration = { iceServers: [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }] };
 
 async function fetchIce(): Promise<RTCConfiguration> {
   try {
@@ -51,8 +54,11 @@ async function fetchIce(): Promise<RTCConfiguration> {
   } catch {
     /* fall through */
   }
-  return { iceServers: [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }] };
+  return STUN_ONLY;
 }
+
+const hasRelay = (c: RTCConfiguration) =>
+  (c.iceServers ?? []).some((s) => (Array.isArray(s.urls) ? s.urls : [s.urls]).some((u) => /^turns?:/.test(u)));
 
 function level(analyser: AnalyserNode, buf: Uint8Array<ArrayBuffer>): number {
   analyser.getByteTimeDomainData(buf);
@@ -64,6 +70,11 @@ function level(analyser: AnalyserNode, buf: Uint8Array<ArrayBuffer>): number {
   return Math.sqrt(sum / buf.length);
 }
 
+const MIC: MediaStreamConstraints = {
+  audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  video: false,
+};
+
 export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, listen: (fn: (m: ServerMsg) => void) => () => void): Voice {
   const supported = typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia && typeof RTCPeerConnection !== "undefined";
   const [joined, setJoined] = useState(false);
@@ -72,7 +83,9 @@ export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, l
   const [error, setError] = useState<VoiceError>(null);
   const [speaking, setSpeaking] = useState<Set<string>>(new Set());
   const [silenced, setSilenced] = useState<Set<string>>(new Set());
-  const [links, setLinks] = useState<Record<string, "connecting" | "connected" | "failed">>({});
+  const [links, setLinks] = useState<Record<string, LinkState>>({});
+  const [relay, setRelay] = useState(true);
+  const [needsTap, setNeedsTap] = useState(false);
 
   const me = state?.you ?? "";
   const meRef = useRef(me);
@@ -80,9 +93,9 @@ export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, l
   const sendRef = useRef(send);
   sendRef.current = send;
   const stream = useRef<MediaStream | null>(null);
-  const ice = useRef<RTCConfiguration>({});
-  const peers = useRef(new Map<string, Peer>());
-  const pendingIce = useRef(new Map<string, RTCIceCandidateInit[]>());
+  const mesh = useRef<VoiceMesh | null>(null);
+  const audios = useRef(new Map<string, HTMLAudioElement>());
+  const analysers = useRef(new Map<string, AnalyserNode>());
   const audioCtx = useRef<AudioContext | null>(null);
   const myAnalyser = useRef<AnalyserNode | null>(null);
   const joinedRef = useRef(false);
@@ -92,145 +105,95 @@ export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, l
   silencedRef.current = silenced;
   const lastAnnounce = useRef(0);
 
-  const setLink = (id: string, v: "connecting" | "connected" | "failed" | null) =>
-    setLinks((l) => {
-      const n = { ...l };
-      if (v) n[id] = v;
-      else delete n[id];
-      return n;
-    });
-
-  const signal = (to: string, s: RtcSignal) => sendRef.current({ type: "rtc", to, signal: s });
-
-  const closePeer = useCallback((id: string) => {
-    const p = peers.current.get(id);
-    if (!p) return;
-    p.pc.onicecandidate = null;
-    p.pc.ontrack = null;
-    p.pc.onconnectionstatechange = null;
-    p.pc.close();
-    p.audio.srcObject = null;
-    p.audio.remove();
-    peers.current.delete(id);
-    pendingIce.current.delete(id);
-    setLink(id, null);
+  const play = useCallback((audio: HTMLAudioElement) => {
+    audio.play().then(
+      () => setNeedsTap(false),
+      () => setNeedsTap(true),
+    );
   }, []);
 
-  const createPeer = useCallback((id: string): Peer => {
-    closePeer(id);
-    const pc = new RTCPeerConnection(ice.current);
-    const audio = document.createElement("audio");
-    audio.autoplay = true;
-    audio.setAttribute("playsinline", "");
-    audio.muted = silencedRef.current.has(id);
-    audio.style.display = "none";
-    document.body.appendChild(audio);
-    const peer: Peer = { pc, audio, analyser: null };
-    peers.current.set(id, peer);
-    setLink(id, "connecting");
-
-    for (const track of stream.current?.getTracks() ?? []) pc.addTrack(track, stream.current!);
-    pc.onicecandidate = (e) => {
-      if (e.candidate) signal(id, { kind: "ice", candidate: e.candidate.candidate, sdpMid: e.candidate.sdpMid, sdpMLineIndex: e.candidate.sdpMLineIndex });
-    };
-    pc.ontrack = (e) => {
-      const remote = e.streams[0] ?? new MediaStream([e.track]);
-      audio.srcObject = remote;
-      audio.play().catch(() => {});
+  const onAudio = useCallback(
+    (id: string, remote: MediaStream) => {
+      let audio = audios.current.get(id);
+      if (!audio) {
+        audio = document.createElement("audio");
+        audio.autoplay = true;
+        audio.setAttribute("playsinline", "");
+        audio.style.display = "none";
+        document.body.appendChild(audio);
+        audios.current.set(id, audio);
+      }
+      audio.muted = silencedRef.current.has(id);
+      if (audio.srcObject !== remote) audio.srcObject = remote;
+      play(audio);
       const ctx = audioCtx.current;
-      if (ctx && !peer.analyser) {
+      if (ctx) {
         try {
           const a = ctx.createAnalyser();
           a.fftSize = 512;
           ctx.createMediaStreamSource(remote).connect(a);
-          peer.analyser = a;
+          analysers.current.set(id, a);
         } catch {
           /* speaking light only */
         }
       }
-    };
-    pc.onconnectionstatechange = () => {
-      const st = pc.connectionState;
-      if (st === "connected") setLink(id, "connected");
-      else if (st === "failed") {
-        setLink(id, "failed");
-        // Try again with fresh routes (the caller restarts).
-        if (meRef.current < id) void call(id, true);
-      } else if (st === "connecting" || st === "new") setLink(id, "connecting");
-    };
-    return peer;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    },
+    [play],
+  );
+
+  const onClosed = useCallback((id: string) => {
+    const audio = audios.current.get(id);
+    if (audio) {
+      audio.srcObject = null;
+      audio.remove();
+    }
+    audios.current.delete(id);
+    analysers.current.delete(id);
+    setLinks((l) => {
+      if (!(id in l)) return l;
+      const n = { ...l };
+      delete n[id];
+      return n;
+    });
   }, []);
 
-  const flushIce = async (id: string, pc: RTCPeerConnection) => {
-    const queued = pendingIce.current.get(id) ?? [];
-    pendingIce.current.delete(id);
-    for (const c of queued) await pc.addIceCandidate(c).catch(() => {});
-  };
-
-  /** Make the call (offer) to another player. */
-  const call = async (id: string, restart = false) => {
-    // A fresh call starts a new connection; a restart keeps the one we have.
-    const peer = restart ? (peers.current.get(id) ?? createPeer(id)) : createPeer(id);
+  const connectMyAnalyser = useCallback((mic: MediaStream) => {
+    const ctx = audioCtx.current;
+    if (!ctx) return;
     try {
-      const offer = await peer.pc.createOffer({ iceRestart: restart });
-      await peer.pc.setLocalDescription(offer);
-      signal(id, { kind: "offer", sdp: offer.sdp ?? "" });
+      const a = ctx.createAnalyser();
+      a.fftSize = 512;
+      ctx.createMediaStreamSource(mic).connect(a);
+      myAnalyser.current = a;
     } catch {
-      setLink(id, "failed");
+      /* no speaking light for yourself */
     }
-  };
+  }, []);
 
   // Set-up messages from other phones.
   useEffect(
     () =>
-      listen(async (msg) => {
-        if (msg.type !== "rtc" || !joinedRef.current) return;
-        const { from, signal: s } = msg;
-        try {
-          if (s.kind === "offer") {
-            const peer = peers.current.get(from) ?? createPeer(from);
-            await peer.pc.setRemoteDescription({ type: "offer", sdp: s.sdp });
-            await flushIce(from, peer.pc);
-            const answer = await peer.pc.createAnswer();
-            await peer.pc.setLocalDescription(answer);
-            signal(from, { kind: "answer", sdp: answer.sdp ?? "" });
-          } else if (s.kind === "answer") {
-            const peer = peers.current.get(from);
-            if (peer && peer.pc.signalingState === "have-local-offer") {
-              await peer.pc.setRemoteDescription({ type: "answer", sdp: s.sdp });
-              await flushIce(from, peer.pc);
-            }
-          } else if (s.kind === "ice") {
-            const c: RTCIceCandidateInit = { candidate: s.candidate, sdpMid: s.sdpMid, sdpMLineIndex: s.sdpMLineIndex };
-            const peer = peers.current.get(from);
-            if (peer?.pc.remoteDescription) await peer.pc.addIceCandidate(c).catch(() => {});
-            else pendingIce.current.set(from, [...(pendingIce.current.get(from) ?? []), c]);
-          }
-        } catch {
-          setLink(from, "failed");
-        }
+      listen((msg) => {
+        if (msg.type === "rtc" && joinedRef.current) mesh.current?.handle(msg.from, msg.signal);
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [listen],
   );
 
   // Keep the calls in step with who is in the voice chat.
   const voiceKey = (state?.voice ?? []).map((v) => v.id).sort().join(",");
   useEffect(() => {
-    if (!joined || !state) return;
-    const members = new Set(state.voice.map((v) => v.id));
-    if (!members.has(me)) {
-      // The server lost us (the phone reconnected): join again.
-      for (const id of [...peers.current.keys()]) closePeer(id);
+    if (!joined || !state || !mesh.current) return;
+    const members = state.voice.map((v) => v.id);
+    if (!members.includes(me)) {
+      // The room forgot us (we were away too long): join again. The calls
+      // pick up when the room lists us again.
       if (Date.now() - lastAnnounce.current > 1500) {
         lastAnnounce.current = Date.now();
         send({ type: "voice", on: true, muted: mutedRef.current });
       }
       return;
     }
-    for (const id of [...peers.current.keys()]) if (!members.has(id)) closePeer(id);
-    for (const id of members) if (id !== me && !peers.current.has(id) && me < id) void call(id);
+    mesh.current.sync(members);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voiceKey, joined, me]);
 
@@ -242,15 +205,45 @@ export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, l
     const tick = setInterval(() => {
       const t = Date.now();
       if (myAnalyser.current && !mutedRef.current && level(myAnalyser.current, buf) > SPEAK_LEVEL) lastLoud.set(meRef.current, t);
-      for (const [id, p] of peers.current) if (p.analyser && level(p.analyser, buf) > SPEAK_LEVEL) lastLoud.set(id, t);
+      for (const [id, a] of analysers.current) if (level(a, buf) > SPEAK_LEVEL) lastLoud.set(id, t);
       const now = new Set([...lastLoud].filter(([, at]) => t - at < SPEAK_HOLD_MS).map(([id]) => id));
       setSpeaking((prev) => (prev.size === now.size && [...now].every((x) => prev.has(x)) ? prev : now));
     }, 100);
     return () => clearInterval(tick);
   }, [joined]);
 
+  // Phones stop the microphone when the page goes to the background (or a
+  // call comes in). When the page is back, get a fresh one and keep going.
+  useEffect(() => {
+    if (!joined) return;
+    const onVisible = async () => {
+      if (document.visibilityState !== "visible" || !joinedRef.current) return;
+      void audioCtx.current?.resume();
+      for (const a of audios.current.values()) if (a.paused) play(a);
+      const track = stream.current?.getAudioTracks()[0];
+      if (track && track.readyState === "live") return;
+      try {
+        const mic = await navigator.mediaDevices.getUserMedia(MIC);
+        if (!joinedRef.current) {
+          for (const t of mic.getTracks()) t.stop();
+          return;
+        }
+        for (const t of mic.getAudioTracks()) t.enabled = !mutedRef.current;
+        stream.current = mic;
+        await mesh.current?.replaceMic(mic);
+        connectMyAnalyser(mic);
+      } catch {
+        /* keep listening even without a microphone */
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [joined, play, connectMyAnalyser]);
+
   const stopAll = useCallback(() => {
-    for (const id of [...peers.current.keys()]) closePeer(id);
+    mesh.current?.close();
+    mesh.current = null;
+    for (const id of [...audios.current.keys()]) onClosed(id);
     for (const t of stream.current?.getTracks() ?? []) t.stop();
     stream.current = null;
     myAnalyser.current = null;
@@ -258,9 +251,10 @@ export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, l
     audioCtx.current = null;
     joinedRef.current = false;
     setJoined(false);
+    setNeedsTap(false);
     setSpeaking(new Set());
     setLinks({});
-  }, [closePeer]);
+  }, [onClosed]);
 
   const join = useCallback(async () => {
     if (joinedRef.current || joining) return;
@@ -280,25 +274,20 @@ export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, l
       ctx = null;
     }
     try {
-      const mic = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        video: false,
-      });
+      const [mic, ice] = await Promise.all([navigator.mediaDevices.getUserMedia(MIC), fetchIce()]);
       stream.current = mic;
-      if (ctx) {
-        try {
-          void ctx.resume();
-          const a = ctx.createAnalyser();
-          a.fftSize = 512;
-          ctx.createMediaStreamSource(mic).connect(a);
-          audioCtx.current = ctx;
-          myAnalyser.current = a;
-        } catch {
-          /* no speaking lights, voice still works */
-        }
-      }
-      ice.current = await fetchIce();
+      audioCtx.current = ctx;
+      void ctx?.resume();
+      connectMyAnalyser(mic);
       for (const t of mic.getAudioTracks()) t.enabled = true;
+      setRelay(hasRelay(ice));
+      mesh.current = new VoiceMesh(meRef.current, ice, mic, {
+        createConnection: (c) => new RTCPeerConnection(c),
+        send: (to, signal) => sendRef.current({ type: "rtc", to, signal }),
+        onAudio,
+        onClosed,
+        onLink: (id, st) => setLinks((l) => (l[id] === st ? l : { ...l, [id]: st })),
+      });
       setMuted(false);
       joinedRef.current = true;
       setJoined(true);
@@ -311,7 +300,7 @@ export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, l
     } finally {
       setJoining(false);
     }
-  }, [joining, supported]);
+  }, [joining, supported, onAudio, onClosed, connectMyAnalyser]);
 
   const leave = useCallback(() => {
     if (!joinedRef.current) return;
@@ -331,11 +320,28 @@ export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, l
       const n = new Set(s);
       if (n.has(id)) n.delete(id);
       else n.add(id);
-      const p = peers.current.get(id);
-      if (p) p.audio.muted = n.has(id);
+      const a = audios.current.get(id);
+      if (a) a.muted = n.has(id);
       return n;
     });
   }, []);
+
+  const retry = useCallback(() => {
+    void audioCtx.current?.resume();
+    for (const a of audios.current.values()) play(a);
+    mesh.current?.retry();
+  }, [play]);
+
+  // The browser held the sound back: the next tap anywhere starts it.
+  useEffect(() => {
+    if (!needsTap) return;
+    const onTap = () => {
+      void audioCtx.current?.resume();
+      for (const a of audios.current.values()) play(a);
+    };
+    window.addEventListener("pointerdown", onTap, { once: true });
+    return () => window.removeEventListener("pointerdown", onTap);
+  }, [needsTap, play]);
 
   // Leaving the room ends the voice chat too.
   const code = state?.code ?? null;
@@ -344,5 +350,5 @@ export function useVoice(state: RoomView | null, send: (m: ClientMsg) => void, l
   }, [code, stopAll]);
   useEffect(() => () => stopAll(), [stopAll]);
 
-  return { supported, joined, joining, muted, error, speaking, silenced, links, join, leave, toggleMute, toggleSilence };
+  return { supported, joined, joining, muted, error, speaking, silenced, links, relay, needsTap, join, leave, toggleMute, toggleSilence, retry };
 }

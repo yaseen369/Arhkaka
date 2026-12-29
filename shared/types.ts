@@ -568,12 +568,16 @@ export interface RoomView {
 export interface VoiceMember {
   id: string;
   muted: boolean;
+  /** Their phone lost the room connection a moment ago; the call is kept for a little while. */
+  away?: boolean;
 }
 
 /** WebRTC set-up passed between two phones in the voice chat (the server only relays it). */
 export type RtcSignal =
   | { kind: "offer" | "answer"; sdp: string }
-  | { kind: "ice"; candidate: string; sdpMid: string | null; sdpMLineIndex: number | null };
+  | { kind: "ice"; candidate: string; sdpMid: string | null; sdpMLineIndex: number | null }
+  /** "Please call me again": the answering side asks the calling side to start over. */
+  | { kind: "retry" };
 
 // ===================================================================
 // Messages

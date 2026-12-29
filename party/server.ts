@@ -79,6 +79,8 @@ export class Main extends Server<Env> {
   kicked = new Set<string>();
   /** Voice chat: who is in it (by player id), and whether they're muted. */
   voice = new Map<string, { muted: boolean }>();
+  /** Voice members whose phone dropped off: removed after VOICE_GRACE_MS unless they come back. */
+  private voiceAway = new Map<string, ReturnType<typeof setTimeout>>();
   timer: ReturnType<typeof setTimeout> | null = null;
 
   /** What games can ask of the room (named so it doesn't clash with Cloudflare's own `ctx`). */
@@ -134,10 +136,26 @@ export class Main extends Server<Env> {
     if (stillHere) return;
 
     player.connected = false;
-    this.voice.delete(conn.id);
+    // Keep their place in the voice chat for a moment: phones drop the room
+    // connection when they switch apps or lose signal, but the call itself
+    // goes phone to phone and often survives.
+    if (this.voice.has(conn.id)) this.keepVoiceSeat(conn.id);
     if (this.hostId === conn.id) this.hostId = this.firstConnectedId() ?? this.hostId;
     this.game?.onPresenceChange();
     this.update();
+  }
+
+  private keepVoiceSeat(id: string) {
+    clearTimeout(this.voiceAway.get(id) ?? null);
+    this.voiceAway.set(
+      id,
+      setTimeout(() => {
+        this.voiceAway.delete(id);
+        if (this.players.get(id)?.connected) return;
+        this.voice.delete(id);
+        this.update();
+      }, VOICE_GRACE_MS),
+    );
   }
 
   async onMessage(sender: Connection, raw: WSMessage) {
@@ -158,6 +176,8 @@ export class Main extends Server<Env> {
 
     switch (msg.type) {
       case "voice": {
+        clearTimeout(this.voiceAway.get(sender.id) ?? null);
+        this.voiceAway.delete(sender.id);
         if (msg.on !== true) this.voice.delete(sender.id);
         else this.voice.set(sender.id, { muted: msg.muted === true });
         this.update();
@@ -264,6 +284,8 @@ export class Main extends Server<Env> {
     // Coming back (refresh, lost signal, phone was locked): same seat, same score.
     if (existing) {
       existing.connected = true;
+      clearTimeout(this.voiceAway.get(conn.id) ?? null);
+      this.voiceAway.delete(conn.id);
       this.teams[conn.id] ??= this.smallerTeam();
       if (name) existing.name = name;
       this.signIn(existing, msg);
@@ -438,7 +460,7 @@ export class Main extends Server<Env> {
       settings: this.settings,
       serverNow: Date.now(),
       game: this.game ? this.game.view(playerId) : null,
-      voice: [...this.voice].map(([id, v]) => ({ id, muted: v.muted })),
+      voice: [...this.voice].map(([id, v]) => ({ id, muted: v.muted, ...(this.players.get(id)?.connected ? {} : { away: true }) })),
     };
   }
 
@@ -466,6 +488,7 @@ function validSignal(s: unknown): RtcSignal | null {
   if ((x.kind === "offer" || x.kind === "answer") && typeof x.sdp === "string" && x.sdp.length < 20000) {
     return { kind: x.kind, sdp: x.sdp };
   }
+  if (x.kind === "retry") return { kind: "retry" };
   if (x.kind === "ice" && typeof x.candidate === "string" && x.candidate.length < 1000) {
     return {
       kind: "ice",
@@ -476,6 +499,9 @@ function validSignal(s: unknown): RtcSignal | null {
   }
   return null;
 }
+
+/** How long a phone that lost the room connection keeps its place in the voice chat. */
+const VOICE_GRACE_MS = 15_000;
 
 /** Free STUN servers: enough when phones can reach each other directly. */
 const STUN_ONLY = { iceServers: [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }] };
