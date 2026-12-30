@@ -10,6 +10,24 @@ Play it at https://arhkaka.yaseen369.workers.dev/
 
 Made by Yaseen Abdelrhman · [yaseen369.github.io](https://yaseen369.github.io)
 
+## Screenshots
+
+![Home page: make a room or join one, and the 13 games](docs/screenshots/home.jpg)
+
+| Lobby: room code, voice chat, players and game picker | Sudan Estates: the board of Sudanese cities |
+|---|---|
+| ![Lobby](docs/screenshots/lobby.jpg) | ![Sudan Estates](docs/screenshots/sudan-estates.jpg) |
+| **Spymasters: team panels and the game log** | **Welcome: sign in or play as a guest** |
+| ![Spymasters](docs/screenshots/spymasters.jpg) | ![Welcome](docs/screenshots/welcome.jpg) |
+
+**On a phone** (Arabic home, Sudan Estates in Arabic, game settings, Spymasters):
+
+![Four phone screens](docs/screenshots/phones.jpg)
+
+**Colour themes** (Sand and clay is the default; shown here: Nile green and gold, Midnight and copper, Henna red and gold, Black and yellow):
+
+![Four colour themes](docs/screenshots/themes.jpg)
+
 ## The games
 
 The host picks a game in the lobby, then taps **Next: game settings** to set that game's options before starting. Individual scores and team scores both add up across games in the same room.
